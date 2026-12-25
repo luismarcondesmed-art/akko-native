@@ -9,9 +9,6 @@ export type Mapa = (indice: number) => string;
 const FABRICA = new Map(matriz.teclas.map((t) => [t.indice, t.padrao]));
 export const mapaDe = (valores: string[] | null): Mapa => (i) => normal((valores ? valores[i] : FABRICA.get(i)) ?? NADA);
 
-/** A tecla não faz o que está escrito nela. */
-export const mudada = (indice: number, mapa: Mapa) => !iguais(mapa(indice), FABRICA.get(indice) ?? NADA);
-
 const VALORES: Record<string, string[]> = {};
 const uso = (codigo: string, n: number) => (VALORES[codigo] ??= []).push(`0000${n.toString(16).toUpperCase().padStart(2, "0")}00`);
 for (let i = 0; i < 26; i++) uso(`Key${String.fromCharCode(65 + i)}`, 0x04 + i);
@@ -53,10 +50,6 @@ export interface Leitura {
   trocaWasd: boolean;
 }
 
-export const comMacro = (mapa: Mapa) => matriz.teclas.map((t) => t.indice).filter((i) => mapa(i).startsWith("09"));
-/** Uma macro pode enviar qualquer coisa. Sem as funções gravadas, marca pela posição de fábrica, e a mesa avisa. */
-export const daParaMarcar = ({ mapa, lendo }: Leitura) => !lendo && !comMacro(mapa).length;
-
 /** Cada jeito de o teclado enviar isso: uma tecla, ou Fn com outra. A camada Fn é a de fábrica; o app não a lê aqui. */
 export function origens(valores: string[], { mapa, trocaWasd }: Leitura): number[][] {
   const serve = (v: string) => valores.some((x) => iguais(x, v));
@@ -76,30 +69,5 @@ export const enumerar = (nomes: string[], ligacao: "e" | "ou") =>
   nomes.length < 2 ? nomes.join("") : `${nomes.slice(0, -1).join(", ")} ${ligacao} ${nomes[nomes.length - 1]}`;
 const PONTUACAO: Record<string, string> = { ".": "ponto", ",": "vírgula" };
 /** Numa frase, "Fn+." e "A, , e B" não se leem. */
-export const nomeNaFrase = (indice: number) => PONTUACAO[nomeTecla(indice)] ?? nomeTecla(indice);
+const nomeNaFrase = (indice: number) => PONTUACAO[nomeTecla(indice)] ?? nomeTecla(indice);
 export const nomeDaOrigem = (teclas: number[]) => teclas.map(nomeNaFrase).join("+");
-
-/** Win e Print Screen, que o Windows costuma usar antes do app. */
-const DO_WINDOWS = ["0000E300", "0000E700", "00004600"];
-
-/** Teclas que o teste não consegue confirmar, com o motivo. */
-export function semConfirmacao(leitura: Leitura): { motivo: string; teclas: number[] }[] {
-  const motivoDe = (i: number): string | null => {
-    const v = leitura.mapa(i);
-    const tipo = v.slice(0, 2);
-    if (i === FN) return "Não chega ao Windows";
-    if (v === NADA) return "Sem função, não envia nada";
-    if (tipo === "03" || DO_WINDOWS.includes(v)) return "O Windows pode usar antes do app";
-    if (tipo === "01") return "Clica como o mouse";
-    if (tipo !== "00") return "Macro ou função que o app não acompanha";
-    const partes = partesDe(v);
-    const repetida = partes.length > 1 ? partes.every((p) => origens([p], leitura).length > 0) : origens([v], leitura).length > 1;
-    return repetida ? "Outra tecla envia o mesmo" : null;
-  };
-  const grupos = new Map<string, number[]>();
-  for (const { indice } of matriz.teclas) {
-    const motivo = motivoDe(indice);
-    if (motivo) grupos.set(motivo, [...(grupos.get(motivo) ?? []), indice]);
-  }
-  return [...grupos].map(([motivo, teclas]) => ({ motivo, teclas })).sort((a, b) => Number(b.teclas.includes(FN)) - Number(a.teclas.includes(FN)));
-}

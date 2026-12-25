@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Evento } from "../teclado/tipos";
 import { textoFuncao } from "../teclas/funcoes";
 import { origens, valoresDoSinal, type Leitura } from "../teste/sinais";
-import { JUNTO, MODIFICADORES, engolir, idDe, segurar, type Toque } from "../teste/useTestador";
+import { JUNTO, MODIFICADORES, engolir, idDe, segurar, type Toque } from "../teste/toques";
 import { BYTES, bytesDe, cabeEmMacro, comTempos, fechar, type Sinal } from "./macro";
 
 export type FimDaCaptura = "botao" | "foco" | "cheia";

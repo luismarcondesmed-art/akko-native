@@ -59,7 +59,7 @@ O status compara com o app. Atualizado em 2026-12-24, na versão 0.3.0. Priorida
 |---|---|---|---|---|---|---|---|
 | F24 | Salvar as teclas de uma camada no PC, renomear, gravar de volta. O site **não** exporta nem importa arquivo; a cópia completa em arquivo é função nossa | 3 | — | parcial [S] | guarda o banco local | local | cópia feita (cabo); falta restaurar |
 | F25 | Restaurar padrão de fábrica | 5 | `01` | sim [S] | — | local | falta |
-| F26 | Teste de teclas | 4 | — | sim (`/keyboard-testing`) [S] | — | local | pronta na 0.2.0; falta testar com as teclas reais |
+| F26 | Teste de teclas | 4 | — | sim (`/keyboard-testing`) [S] | — | local | sempre ligado sobre o desenho desde a 0.6.0 |
 | F27 | Idiomas (site: 14 + automático) | 4 | — | sim [S] | — | local | falta |
 | F28 | Guia de atalhos Fn e pareamento | 3 | — | não | — | local | falta |
 | F29 | Iniciar com o Windows, bandeja, atualizar o app | 4 | — | parcial [S] | sim (autostart) | local | falta |

@@ -83,18 +83,19 @@ Exceção: ações que apagam muito (F25, importar por cima) ou que não têm vo
 - Só se confere o valor gravado. A tela não diz que o teclado dorme nessa hora, nem se os tempos são de cada perfil.
 
 ## Teste de teclas (F26)
-- Entrada: "Testar teclas", no rodapé do módulo Teclado e das telas sem teclado. Não é um módulo: é uma conferência do aparelho, usada de vez em quando, e as abas somem justamente quando não há teclado reconhecido, que é quando ela mais serve. Ocupa a mesa de Teclado, como as cópias; uma aba ou "Fechar teste" saem dela.
-- O Windows entrega a função, não a tecla. O teste volta da função à tecla pelo que está gravado no perfil ativo (lido ao abrir, só pelo cabo). Sem isso (receptor, por exemplo), vale a posição de fábrica: ela acende e ganha o visto, e a mesa avisa que uma tecla mudada pode acender outra.
-- No desenho, sem luz: **acesa** (branca) enquanto está embaixo; **tracejada** quando só pode ser ela; **visto** depois de testada. As legendas mel de Teclas continuam.
-- Mais de uma origem possível (função repetida, combinação F14, Fn com outra tecla, WASD trocado com as setas): todas ficam tracejadas, a mesa diz quais são e nenhuma ganha o visto. Nenhuma origem: a mesa diz isso. A camada Fn considerada é a de fábrica.
-- O visto só entra ao soltar, porque até lá ainda pode chegar o resto de uma combinação. Vale o mapa de quando a tecla desceu.
-- Nenhuma tecla ganha o visto enquanto as funções estão sendo lidas, durante uma troca de perfil, nem se alguma tecla do perfil tem macro: a macro pode acender teclas que ninguém apertou, e a mesa diz em quais teclas ela está.
-- Se a subida não chegou ao app, uma tecla que faz parte de uma combinação não ganha o visto: o resto, como o Tab de Alt+Tab, pode ter ficado com o Windows. Com os dois Shifts embaixo, o Windows só avisa da última subida, e ela vale para os dois; a captura de macro segue a mesma regra.
-- Ao fechar, as repetições e a subida das teclas ainda embaixo não chegam ao resto do app.
-- Sem a leitura da troca de W com as setas, as duas teclas possíveis ficam tracejadas.
-- "O que o teste não confirma" sai do mapa: Fn, Win, Print, Cal, mídia, mouse, macros, repetidas. Nunca fala em defeito.
-- Com o teste aberto, nenhuma tecla chega ao resto do app; só Alt+F4 passa, e volume, mídia e programas continuam fazendo o que fazem. Saídas: o botão, uma aba, ou segurar só Esc por 2 segundos; um toque curto apenas testa o Esc.
-- Perder o foco solta tudo. O que se aperta fica só na memória: nem log, nem disco. As marcas duram até "Limpar as testadas" ou fechar o app.
+- Sem tela própria: em qualquer módulo, com ou sem teclado reconhecido, a tecla apertada acende no desenho. Só enquanto o app está na frente.
+- Só observa. As teclas continuam fazendo o que fazem no app: Tab anda, Ctrl+Z desfaz, a busca recebe o texto.
+- **Acesa** (branca) enquanto está embaixo, e apaga devagar, para um toque curto ser visto. **Tracejada** quando só pode ser ela.
+- O Windows entrega a função, não a tecla. O app volta da função à tecla pelo que está gravado no perfil ativo. Sem essa leitura, vale a posição de fábrica.
+- Mais de uma origem possível (função repetida, combinação F14, Fn com outra tecla, WASD trocado com as setas): todas tracejadas, e o rodapé diz quais por 4 segundos. Nenhuma origem: o rodapé diz isso. A camada Fn considerada é a de fábrica.
+- Fn não chega ao Windows e nunca acende. Win, Print e mídia podem ficar com o Windows. Nunca se fala em defeito.
+- Perder o foco solta tudo. O que se aperta fica só na memória: nem log, nem disco.
+- Na captura de macro, o desenho mostra só o que ela captura.
+
+## Atualização
+- Ao abrir, o app consulta `latest.json` na versão mais nova do GitHub. Sem internet, não diz nada.
+- Com versão nova, "Atualizar para X" aparece em mel no rodapé do módulo Teclado e em Sobre. Nada é baixado nem instalado sem esse clique.
+- O arquivo só é aceito se a assinatura confere com a chave do app. A instalação espera o que estiver sendo gravado no teclado; depois o app fecha e abre de novo.
 
 ## Macros (F17 e F18)
 - Quarto módulo. A aba só existe se `macrosLiberadas` tiver algum índice; o grupo "Macros" em Teclas e "Usar em uma tecla", só se também houver tipo liberado. Com tudo fechado, a palavra nem aparece nesses módulos.
@@ -143,6 +144,6 @@ Só aparece no app quando funciona. Nada de item desativado "em breve".
 | Enter numa tecla do desenho | ir para a busca de função |
 | Segurar Espaço em "Segure para comparar" | comparar |
 
-No teste de teclas nenhum atalho age; segurar Esc por 2 segundos sai. Na captura de macro também não; Esc entra na macro.
+Na captura de macro nenhum atalho age; Esc entra na macro.
 
 Tab passa uma vez por grupo. No Tauri, conferir se o WebView2 não captura Ctrl+F antes do app.

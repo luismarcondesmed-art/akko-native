@@ -11,10 +11,17 @@ Aplicativo para Windows que configura o teclado **Akko 5087 V3** mecânico, sem 
 - Luz das teclas e luz lateral: efeito, cor, brilho e velocidade
 - Troca de teclas, combinações e funções de mídia, por perfil
 - Perfis 1 a 4, tempo até dormir e resposta das teclas (debounce)
-- Teste de teclas e bateria
+- Teste de teclas ao vivo: a tecla apertada acende no desenho
+- Bateria
 - Cópias de segurança da configuração do teclado (pelo cabo)
 
 Funciona pelo cabo USB e pelo receptor 2,4 GHz. Toda mudança é gravada uma vez e lida de volta: "Gravado e conferido" só aparece depois disso.
+
+## Instalar
+
+Baixe o instalador na [página de versões](https://github.com/luismarcondesmed-art/akko-native/releases/latest). O instalador não tem certificado digital pago, então o Windows pode mostrar um aviso.
+
+A partir da 0.6.0, o app avisa quando há versão nova e se atualiza quando você pede. Ao abrir, ele consulta o GitHub; é a única conexão que ele faz.
 
 ## Limites
 
@@ -34,7 +41,8 @@ npm run tauri dev
 
 - `npm run dev`: só a interface no navegador, com um teclado simulado e um seletor de cenários
 - `cargo test --manifest-path src-tauri/Cargo.toml`: testes
-- `npm run tauri build`: instalador
+- `npm run tauri build -- --config "{\"bundle\":{\"createUpdaterArtifacts\":false}}"`: instalador sem assinatura
+- `node scripts/lancar.mjs "O que mudou"`: instalador assinado e `latest.json`
 
 Os programas em `src-tauri/examples` falam com o teclado de verdade, e vários gravam nele. Leia o começo do arquivo antes de rodar.
 

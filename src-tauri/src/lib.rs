@@ -1,3 +1,4 @@
+mod atualizacao;
 pub mod barramento;
 pub mod canal;
 pub mod copia;
@@ -308,6 +309,8 @@ pub fn run() {
         // Precisa ser o primeiro plugin. Dois processos falariam com o teclado ao
         // mesmo tempo.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| trazer_a_frente(app)))
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(atualizacao::Atualizacao::default())
         .setup(|app| {
             let atual = Arc::new(Mutex::new(Estado::default()));
             app.manage(EstadoAtual(atual.clone()));
@@ -358,7 +361,10 @@ pub fn run() {
             cancelar_copia,
             listar_copias,
             abrir_copia,
-            comparar_copia
+            comparar_copia,
+            atualizacao::procurar_atualizacao,
+            atualizacao::baixar_atualizacao,
+            atualizacao::instalar_atualizacao
         ])
         .build(tauri::generate_context!());
     match app {

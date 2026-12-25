@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { isTauri } from "@tauri-apps/api/core";
 import { Abas, MODULOS, idDaAba, type Modulo } from "./Abas";
@@ -29,10 +29,11 @@ import { EscolhaTeclas } from "./teclas/EscolhaTeclas";
 import { MesaTeclas } from "./teclas/MesaTeclas";
 import { TECLAS, nomeFuncao } from "./teclas/funcoes";
 import { useControleTeclas } from "./teclas/useControleTeclas";
-import { MesaTeste } from "./teste/MesaTeste";
-import { TeclasTestadas } from "./teste/TeclasTestadas";
+import { AoVivo } from "./teste/AoVivo";
+import { TeclasApertadas } from "./teste/TeclasApertadas";
 import { mapaDe } from "./teste/sinais";
-import { useTestador } from "./teste/useTestador";
+import { BotaoAtualizar } from "./atualizacao/BotaoAtualizar";
+import { useAtualizacao } from "./atualizacao/useAtualizacao";
 
 const PainelSimulado =
   import.meta.env.DEV && !isTauri() ? lazy(() => import("./teclado/PainelSimulado")) : null;
@@ -41,6 +42,11 @@ const PainelSimulado =
 const DEMORA = 10_000;
 /** Pelo rádio, os piores casos previstos em F40.md passam de 30 s. */
 const DEMORA_PELO_RECEPTOR = 60_000;
+
+/** O teste ao vivo precisa saber o que cada tecla faz, qualquer que seja o módulo. */
+const LER_JUNTO = true;
+/** Quanto fica no rodapé a explicação de uma tecla. */
+const RECADO = 4_000;
 
 const focarAba = (m: Modulo) => document.getElementById(idDaAba(m))?.focus();
 
@@ -58,11 +64,8 @@ export default function App() {
   /** As cópias ocupam a mesa do módulo Teclado, com ou sem teclado ligado. */
   const [vendoCopias, setVendoCopias] = useState(false);
   const botaoCopias = useRef<HTMLButtonElement>(null);
-  /** O teste de teclas ocupa a mesma mesa, também com ou sem teclado. */
-  const [testando, setTestando] = useState(false);
-  const botaoTeste = useRef<HTMLButtonElement>(null);
   const copias = useCopias(fonte, atual.copia, setNota);
-  const teclas = useControleTeclas(estado, fonte, modulo === "teclas", setNota, trocandoPerfil, copias, testando);
+  const teclas = useControleTeclas(estado, fonte, modulo === "teclas", setNota, trocandoPerfil, copias, LER_JUNTO);
   const busca = useRef<HTMLInputElement>(null);
   const sono = useControleSono(estado, fonte, setNota, trocandoPerfil);
   const resposta = useControleResposta(estado, fonte, setNota, trocandoPerfil);
@@ -104,11 +107,14 @@ export default function App() {
   useEffect(() => {
     trocandoPerfil.current = perfil.trocando;
   }, [perfil.trocando]);
-  const fecharTeste = () => {
-    flushSync(() => setTestando(false));
-    botaoTeste.current?.focus();
-  };
-  const teste = useTestador(testando, leitura, fecharTeste, trocandoPerfil);
+  const [recado, setRecado] = useState<{ texto: string } | null>(null);
+  const avisarTecla = useCallback((texto: string) => setRecado({ texto }), []);
+  useEffect(() => {
+    if (!recado) return;
+    const t = setTimeout(() => setRecado(null), RECADO);
+    return () => clearTimeout(t);
+  }, [recado]);
+  const atualizacao = useAtualizacao(gravando || perfil.trocando || copias.operacao !== null);
   const [itemPedido, setItemPedido] = useState<string | null>(null);
   const comTeclas = copias.comparacao?.resultado.itens.filter((i) => i.posicoes.some((p) => TECLAS.has(p.indice)));
   const contornado = comTeclas?.find((i) => i.item === itemPedido) ?? comTeclas?.[0] ?? null;
@@ -126,7 +132,7 @@ export default function App() {
   /** As teclas do desenho só se escolhem quando dá para saber o que fazem. */
   const escolhendo = nasTeclas && !teclas.soLeitura && !teclas.falhaAoLer && teclas.perfil !== null;
   const lendoTeclas = useDepoisDe(300, escolhendo && teclas.lendo);
-  const resumoLivre = noResumo && !vendoCopias && !testando;
+  const resumoLivre = noResumo && !vendoCopias;
   const nasCopias = vendoCopias && !falhaDoApp;
   /** Com uma cópia aberta, o desenho é o dela. */
   const guardada = nasCopias ? copias.aberta?.valores ?? null : null;
@@ -134,7 +140,6 @@ export default function App() {
 
   const abrir = (novo: Modulo) => {
     setVendoCopias(false);
-    setTestando(false);
     if (novo === modulo) return;
     luz.sair();
     // Ao voltar, a pergunta e os contornos que surgiram com outro módulo aberto estão lá.
@@ -157,12 +162,6 @@ export default function App() {
     sairDosAjustes();
     setVendoCopias(true);
     void copias.listar();
-  };
-  const abrirTeste = () => {
-    abrir("teclado");
-    setNota(null);
-    sairDosAjustes();
-    setTestando(true);
   };
   const fecharCopias = () => {
     flushSync(() => setVendoCopias(false));
@@ -241,7 +240,7 @@ export default function App() {
   const outroPerfil = nota?.noPerfil && nota.noPerfil !== c?.perfil?.numero;
   const notaVale = relido || outroPerfil ? null : nota;
   // Sem teclado na tela, só uma falha de gravação ainda interessa.
-  const aviso: Nota | null = demorando ? { texto: peloReceptor ? DEMORANDO_PELO_RECEPTOR : DEMORANDO, falha: true } : c || nasCopias || testando
+  const aviso: Nota | null = demorando ? { texto: peloReceptor ? DEMORANDO_PELO_RECEPTOR : DEMORANDO, falha: true } : c || nasCopias
     ? (fazendo ? { texto: fazendo } : notaVale ?? (copias.operacao && { texto: textoAndamento(copias.operacao) }))
     : notaVale?.falha ? notaVale : null;
   const soLeitura = naLuz ? luz.soLeitura : nasTeclas ? teclas.soLeitura : nasMacros ? macros.soLeitura : perfil.soLeitura;
@@ -249,7 +248,7 @@ export default function App() {
   // De quem são as luzes está escrito no topo da cópia aberta.
   const daCopia = guardada && marcadas ? "As teclas contornadas estão diferentes da cópia." : null;
   const frase = aviso?.texto ?? (nasCopias && guardada ? null : motivo ?? (lendoTeclas ? `Lendo as teclas do perfil ${teclas.perfil}` : nasMacros && !lendo ? "As macros valem para os 4 perfis." : textoRodape(estado, lendo)));
-  const rodape = testando ? aviso?.texto ?? "Nada do que você aperta aqui é guardado." : falhaDoApp ? null : [frase, daCopia].filter(Boolean).join(" ") || (guardada && "O desenho mostra as luzes da cópia, não as do teclado.");
+  const rodape = falhaDoApp ? null : !aviso && recado ? recado.texto : [frase, daCopia].filter(Boolean).join(" ") || (guardada && "O desenho mostra as luzes da cópia, não as do teclado.");
 
   return (
     <div className="app">
@@ -263,27 +262,24 @@ export default function App() {
       </header>
 
       <DesenhoTeclado
-        luz={guardada ? guardada.luzPrincipal : nasTeclas || nasMacros || testando ? null : c && luz.desenho.principal}
-        lateral={guardada ? guardada.luzLateral : nasTeclas || nasMacros || testando ? null : c && luz.desenho.lateral}
-        ligado={c !== null || guardada !== null || testando}
+        luz={guardada ? guardada.luzPrincipal : nasTeclas || nasMacros ? null : c && luz.desenho.principal}
+        lateral={guardada ? guardada.luzLateral : nasTeclas || nasMacros ? null : c && luz.desenho.lateral}
+        ligado={c !== null || guardada !== null}
         daCopia={guardada !== null}
-        destaque={nasCopias || testando ? undefined : m.destaque}
+        destaque={nasCopias ? undefined : m.destaque}
         marcadas={guardada ? marcadas : escolhendo ? teclas.contornadas : undefined}
-        escolha={testando ? <TeclasTestadas teste={teste} mapa={leitura.mapa} /> : nasMacros && macros.capturando ? (
-          <TeclasTestadas teste={{ embaixo: macros.captura.embaixo, testadas: [] }} mapa={leitura.mapa} />
+        aoVivo={!(nasMacros && macros.capturando) && <AoVivo leitura={leitura} avisar={avisarTecla} />}
+        escolha={nasMacros && macros.capturando ? (
+          <TeclasApertadas embaixo={macros.captura.embaixo} mapa={leitura.mapa} />
         ) : escolhendo && !nasCopias && (
           <EscolhaTeclas valores={teclas.desenho} escolhida={teclas.escolhida} escolher={teclas.escolher} aoConfirmar={irParaBusca} />
         )}
         // As teclas só escolhem dentro da Luz; a barra lateral leva até ela.
-        aoClicar={c && !nasCopias && !nasTeclas && !nasMacros && !testando ? (a) => (naLuz || a === "lateral") && irParaLuz(a) : undefined}
+        aoClicar={c && !nasCopias && !nasTeclas && !nasMacros ? (a) => (naLuz || a === "lateral") && irParaLuz(a) : undefined}
       />
 
       <main>
-        {testando ? (
-          <div id="mesa" role={c ? "tabpanel" : undefined} aria-labelledby={c ? idDaAba(modulo) : undefined}>
-            <MesaTeste teste={teste} leitura={leitura} perfil={teclas.lidas?.perfil ?? null} />
-          </div>
-        ) : nasCopias ? (
+        {nasCopias ? (
           <div id="mesa" role={c ? "tabpanel" : undefined} aria-labelledby={c ? idDaAba(modulo) : undefined}>
             <MesaCopias
               controle={copias} peloCabo={estado.conexao.tipo === "cabo"}
@@ -309,16 +305,10 @@ export default function App() {
       </main>
 
       <footer>
-        <p role="status" className={aviso?.falha ? "falha" : motivo && !testando ? "motivo" : undefined}>{rodape}</p>
+        <p role="status" className={aviso?.falha ? "falha" : motivo && !recado ? "motivo" : undefined}>{rodape}</p>
         <div className="acoes">
           {nasCopias && <button type="button" className="botao" onClick={fecharCopias}>Fechar cópias</button>}
-          {testando && (
-            <>
-              <button type="button" className="texto" onClick={teste.limpar}>Limpar as testadas</button>
-              <button type="button" className="botao" onClick={fecharTeste}>Fechar teste</button>
-            </>
-          )}
-          {resumoLivre && <button ref={botaoTeste} type="button" className="texto" onClick={abrirTeste}>Testar teclas</button>}
+          {resumoLivre && <BotaoAtualizar atualizacao={atualizacao} />}
           {resumoLivre && !falhaDoApp && (
             <button ref={botaoCopias} type="button" className="texto" onClick={abrirCopias}>Cópias de segurança</button>
           )}
@@ -326,7 +316,7 @@ export default function App() {
             <Voltas controle={teclas} dicaOriginal={teclas.original ? `Como era antes do app: ${nomeFuncao(teclas.original)}` : undefined} />
           )}
           {nasMacros && !nasCopias && !macros.soLeitura && <AcoesDaMacro controle={macros} usar={usarMacro} />}
-          {naLuz ? <Voltas controle={luz} /> : resumoLivre && <Sobre />}
+          {naLuz ? <Voltas controle={luz} /> : resumoLivre && <Sobre atualizacao={atualizacao} />}
           {!falhaDoApp && (resumoLivre || (naLuz && c.falhas.length > 0)) && (
             // aria-disabled em vez de disabled: o botão não perde o foco enquanto lê.
             <button

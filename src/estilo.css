@@ -116,13 +116,13 @@ header p { font-size: 13px; line-height: 1.4; color: var(--tinta-2); }
 .escolha:focus-visible .foco { stroke-dasharray: 14 8; }
 .pilula { fill: var(--mel); }
 .legenda-nova { font: 600 22px Poppins, "Segoe UI", sans-serif; fill: var(--mel-tinta); text-anchor: middle; }
-.testadas { pointer-events: none; }
-.testadas .borda { fill: none; }
+.apertadas { pointer-events: none; }
+.apertadas .borda { fill: none; }
+/* Acende na hora e apaga devagar: um toque dura menos do que o olho pega. */
+.clarao { fill: #fff; opacity: 0; transition: opacity 0.35s; }
+.acesa .clarao { opacity: 1; transition: none; }
 .acesa .borda { stroke: #fff; stroke-width: 10; filter: drop-shadow(0 0 16px #fff); }
-.clarao { fill: #fff; }
 .talvez .borda { stroke: #fff; stroke-width: 7; stroke-dasharray: 14 8; }
-.visto circle { fill: #1b1b1b; stroke: #fff; stroke-width: 3; }
-.visto path { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
 .reflexo { opacity: 0.12; }
 .tecla text { font: 600 22px Poppins, "Segoe UI", sans-serif; fill: #fff; text-anchor: middle; }
 .anel { fill: none; stroke: #fff; stroke-width: 7; }
@@ -253,9 +253,9 @@ dd .texto[aria-pressed="true"] { text-decoration: none; font-weight: 600; }
 .tecla-atual h2 { font-size: 19px; }
 .tecla-atual p + p { margin-top: 4px; }
 .acoes-tecla { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
-.tecla-atual dl > div, .teste dl > div { display: block; }
-:is(.tecla-atual, .teste) :is(dt, dd) { display: inline; }
-:is(.tecla-atual, .teste) dt::after { content: ": "; }
+.tecla-atual dl > div { display: block; }
+.tecla-atual :is(dt, dd) { display: inline; }
+.tecla-atual dt::after { content: ": "; }
 .sem-teclas .botao { margin-top: 10px; }
 .funcoes { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .busca { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 2px 20px; }
@@ -324,14 +324,6 @@ dd .texto[aria-pressed="true"] { text-decoration: none; font-weight: 600; }
 .lista .largas button { white-space: normal; }
 .lista small { display: block; font-size: 12px; }
 
-/* Teste de teclas */
-#mesa:has(> .teste) { height: 100%; }
-.teste { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 44px; height: 100%; outline: none; overflow-wrap: anywhere; }
-.teste h2 { margin: 0 0 4px; font-size: 26px; line-height: 1.25; }
-.teste .contagem { margin-top: 12px; }
-.teste .alerta { font-weight: 400; }
-.teste section { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--contorno) transparent; }
-.teste dl { margin-top: 4px; }
 
 footer { padding-bottom: 6px; }
 footer .motivo { color: var(--tinta); font-weight: 600; }
@@ -373,3 +365,8 @@ summary { cursor: pointer; }
   main { padding-top: 24px; }
   header, main, footer { zoom: var(--aumento); padding-inline: calc(var(--lado) / var(--aumento)); }
 }
+
+/* Atualização */
+.novidade { background: var(--mel); color: var(--mel-tinta); }
+.novidade:hover { background: var(--mel); filter: brightness(1.08); }
+.procurar { display: flex; align-items: center; gap: 14px; margin: 12px 0; }

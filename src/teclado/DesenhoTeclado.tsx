@@ -134,6 +134,8 @@ interface Props {
   marcadas?: number[];
   /** Camada do módulo Teclas, por cima das teclas. Com ela a luz sai de cena. */
   escolha?: ReactNode;
+  /** As teclas apertadas agora, por cima de tudo. */
+  aoVivo?: ReactNode;
   /** As luzes são de uma cópia guardada, não do teclado. */
   daCopia?: boolean;
   /** Clique nas teclas ou numa das barras laterais. */
@@ -141,7 +143,7 @@ interface Props {
 }
 
 /** O teclado do usuário: a superfície comum a todos os módulos. Nunca desmonta. */
-export function DesenhoTeclado({ luz, lateral, ligado, destaque = SEM_DESTAQUE, marcadas, escolha, daCopia, aoClicar }: Props) {
+export function DesenhoTeclado({ luz, lateral, ligado, destaque = SEM_DESTAQUE, marcadas, escolha, aoVivo, daCopia, aoClicar }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   useLuz(svg, luz, lateral);
   const descrever = (l: Luz | null) => (l ? resumoLuz(l) : "não foi lida");
@@ -164,6 +166,7 @@ export function DesenhoTeclado({ luz, lateral, ligado, destaque = SEM_DESTAQUE, 
           ))}
         </g>
       )}
+      {aoVivo && <g transform={`translate(${MARGEM} ${MARGEM})`}>{aoVivo}</g>}
     </svg>
   );
 }
