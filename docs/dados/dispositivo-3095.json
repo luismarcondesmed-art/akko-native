@@ -1,0 +1,315 @@
+{
+ "_origem": "Codigo do site web.akkogear.com lido em 2026-12-22 (registro 3095 em db09bebc.js; classe r5 em 4127feb6.js; layouts de luz fe/ie). Nomes em portugues sao traducao nossa. PID do receptor e versoes: leitura real informada.",
+ "id": 3095,
+ "idHex": "0x0C17",
+ "nomeInterno": "yc3123_akko_5087v2_3m_1k",
+ "nomeExibido": "5087 V3",
+ "usb": {
+  "vid": 12625,
+  "pid": 20482
+ },
+ "receptor": {
+  "vid": 12625,
+  "pid": 20486
+ },
+ "hidConfig": {
+  "usagePage": 65535,
+  "usage": 2,
+  "interface": 2,
+  "bytesDados": 64
+ },
+ "magnetico": false,
+ "layout": "Common87_5087SV3",
+ "perfis": 4,
+ "camadasFn": {
+  "win": 2,
+  "mac": 2
+ },
+ "sonoSegundos": {
+  "bt_leve": [
+   0,
+   64800
+  ],
+  "bt_profundo": [
+   10,
+   64800
+  ],
+  "rf_leve": [
+   0,
+   64800
+  ],
+  "rf_profundo": null
+ },
+ "ocultasNoSite": [
+  "taxa de resposta",
+  "debounce",
+  "teclas avancadas (falta isYC3123)",
+  "sono profundo 2.4G",
+  "economia de energia",
+  "magneticas",
+  "tela"
+ ],
+ "cor": {
+  "nibbleArcoIris": 7,
+  "nibbleCorFixa": 8,
+  "brancoNoFio": "FAFFFA",
+  "coresPredefinidas": {
+   "0": "FF0000",
+   "1": "00FF00",
+   "2": "0000FF",
+   "3": "FF5500",
+   "4": "7700FF",
+   "5": "FFFF00",
+   "6": "FFFFFF"
+  }
+ },
+ "luzPrincipal": {
+  "brilhoMax": 4,
+  "velocidadeMax": 4,
+  "velocidadeInvertida": true,
+  "efeitos": [
+   {
+    "modo": 1,
+    "nomeSite": "AlwaysOn",
+    "nome": "Fixa",
+    "velocidade": false,
+    "cor": true
+   },
+   {
+    "modo": 2,
+    "nomeSite": "Breath",
+    "nome": "Respiracao",
+    "velocidade": true,
+    "cor": true
+   },
+   {
+    "modo": 18,
+    "nomeSite": "Meteor",
+    "nome": "Meteoro",
+    "velocidade": true,
+    "cor": true
+   },
+   {
+    "modo": 5,
+    "nomeSite": "Ripple",
+    "nome": "Ondulacao",
+    "velocidade": true,
+    "cor": true
+   },
+   {
+    "modo": 23,
+    "nomeSite": "Train",
+    "nome": "Trem",
+    "velocidade": true,
+    "cor": true
+   },
+   {
+    "modo": 17,
+    "nomeSite": "RainDown",
+    "nome": "Chuva",
+    "velocidade": true,
+    "cor": true
+   },
+   {
+    "modo": 9,
+    "nomeSite": "Converage",
+    "nome": "Convergencia",
+    "velocidade": true,
+    "cor": true
+   },
+   {
+    "modo": 7,
+    "nomeSite": "Snake",
+    "nome": "Cobra",
+    "velocidade": true,
+    "cor": true,
+    "opcoes": {
+     "0": "em Z",
+     "1": "espiral"
+    }
+   },
+   {
+    "modo": 3,
+    "nomeSite": "Neon",
+    "nome": "Neon",
+    "velocidade": true,
+    "cor": false
+   },
+   {
+    "modo": 4,
+    "nomeSite": "Wave",
+    "nome": "Onda",
+    "velocidade": true,
+    "cor": true,
+    "opcoes": {
+     "2": "para baixo",
+     "3": "para cima"
+    }
+   },
+   {
+    "modo": 6,
+    "nomeSite": "Raindrop",
+    "nome": "Gotas",
+    "velocidade": true,
+    "cor": true
+   },
+   {
+    "modo": 8,
+    "nomeSite": "PressAction",
+    "nome": "Ao pressionar",
+    "velocidade": true,
+    "cor": true
+   },
+   {
+    "modo": 10,
+    "nomeSite": "SineWave",
+    "nome": "Onda senoidal",
+    "velocidade": true,
+    "cor": true
+   },
+   {
+    "modo": 11,
+    "nomeSite": "Kaleidoscope",
+    "nome": "Caleidoscopio",
+    "velocidade": true,
+    "cor": true,
+    "opcoes": {
+     "0": "para fora",
+     "1": "para dentro"
+    }
+   },
+   {
+    "modo": 12,
+    "nomeSite": "LineWave",
+    "nome": "Onda em linha",
+    "velocidade": true,
+    "cor": true
+   },
+   {
+    "modo": 14,
+    "nomeSite": "Laser",
+    "nome": "Laser",
+    "velocidade": true,
+    "cor": true
+   },
+   {
+    "modo": 15,
+    "nomeSite": "CircleWave",
+    "nome": "Onda circular",
+    "velocidade": true,
+    "cor": true,
+    "opcoes": {
+     "0": "anti-horario",
+     "1": "horario"
+    }
+   },
+   {
+    "modo": 16,
+    "nomeSite": "Dazzing",
+    "nome": "Brilho",
+    "velocidade": true,
+    "cor": true
+   },
+   {
+    "modo": 19,
+    "nomeSite": "PressActionOff",
+    "nome": "Apaga ao pressionar",
+    "velocidade": true,
+    "cor": true
+   },
+   {
+    "modo": 24,
+    "nomeSite": "FireWorks",
+    "nome": "Fogos",
+    "velocidade": true,
+    "cor": true,
+    "opcoes": {
+     "0": "direita",
+     "1": "esquerda"
+    }
+   },
+   {
+    "modo": 13,
+    "nomeSite": "UserPicture",
+    "nome": "Cores por tecla",
+    "velocidade": false,
+    "cor": false,
+    "opcoes": {
+     "0": "padrao 1",
+     "1": "padrao 2",
+     "2": "padrao 3",
+     "3": "padrao 4",
+     "4": "padrao 5"
+    }
+   },
+   {
+    "modo": 22,
+    "nomeSite": "MusicFollow2",
+    "nome": "Musica",
+    "velocidade": false,
+    "cor": true,
+    "opcoes": {
+     "0": "vertical",
+     "1": "separado",
+     "2": "intersecao"
+    }
+   },
+   {
+    "modo": 21,
+    "nomeSite": "ScreenColor",
+    "nome": "Cor da tela",
+    "velocidade": false,
+    "cor": false
+   }
+  ]
+ },
+ "luzLateral": {
+  "brilhoMax": 4,
+  "velocidadeMax": 3,
+  "velocidadeInvertida": false,
+  "efeitos": [
+   {
+    "modo": 0,
+    "nomeSite": "Off",
+    "nome": "Desligada",
+    "velocidade": false,
+    "cor": false
+   },
+   {
+    "modo": 1,
+    "nomeSite": "AlwaysOn",
+    "nome": "Fixa",
+    "velocidade": false,
+    "cor": true
+   },
+   {
+    "modo": 2,
+    "nomeSite": "Breath",
+    "nome": "Respiracao",
+    "velocidade": true,
+    "cor": true
+   },
+   {
+    "modo": 3,
+    "nomeSite": "Neon",
+    "nome": "Neon",
+    "velocidade": true,
+    "cor": false
+   },
+   {
+    "modo": 4,
+    "nomeSite": "Wave",
+    "nome": "Onda",
+    "velocidade": true,
+    "cor": true
+   },
+   {
+    "modo": 5,
+    "nomeSite": "Snake",
+    "nome": "Cobra",
+    "velocidade": true,
+    "cor": true
+   }
+  ]
+ }
+}

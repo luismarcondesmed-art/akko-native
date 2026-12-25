@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Uma tecla do 5087 V3 Black Gradient: topo cinza em degradê, frente grafite, luz na fresta. -->
+  <defs>
+    <linearGradient id="luz" x2="1"><stop stop-color="#ff3b30"/><stop offset=".22" stop-color="#ffc800"/><stop offset=".45" stop-color="#34d65a"/><stop offset=".68" stop-color="#1ec8ff"/><stop offset="1" stop-color="#a63cff"/></linearGradient>
+    <linearGradient id="topo" x2="0" y2="1"><stop stop-color="#f4f4f3"/><stop offset="1" stop-color="#a4a4a1"/></linearGradient>
+    <linearGradient id="frente" x2="0" y2="1"><stop offset=".55" stop-color="#5f6061"/><stop offset="1" stop-color="#202020"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="992" height="992" rx="196" fill="#8a8a88"/>
+  <rect x="40" y="40" width="944" height="944" rx="174" fill="#161616"/>
+  <rect x="88" y="88" width="848" height="848" rx="132" fill="url(#luz)"/>
+  <path d="M262 160H762Q826 160 834 224L884 806Q890 884 812 884H212Q134 884 140 806L190 224Q198 160 262 160Z" fill="url(#frente)"/>
+  <path d="M286 178H738Q794 178 800 234L824 560Q830 632 760 632H264Q194 632 200 560L224 234Q230 178 286 178Z" fill="url(#topo)"/>
+</svg>

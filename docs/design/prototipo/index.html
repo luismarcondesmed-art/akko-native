@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Akko Native, protótipo</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<form id="bancada" aria-label="Controles do protótipo, fora do aplicativo"></form>
+<div id="app">
+  <header>
+    <div class="quem" role="status"><h1 id="titulo"></h1><p id="frase"></p></div>
+    <nav aria-label="Módulos" id="modulos"></nav>
+    <div id="perfis"></div>
+  </header>
+  <div class="palco"><div id="teclado"></div></div>
+  <main id="painel" tabindex="-1"></main>
+  <footer>
+    <p id="gravacao" role="status"></p>
+    <div id="voltas"></div>
+  </footer>
+</div>
+<script src="dados.js"></script>
+<script src="luz.js"></script>
+<script src="teclado.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

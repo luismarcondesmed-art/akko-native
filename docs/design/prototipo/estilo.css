@@ -1,0 +1,168 @@
+/* A escala de tons é o próprio teclado: seis fileiras e a carcaça. */
+:root {
+  --f1: #d4d4d4; --f2: #c5c6c1; --f3: #b3b3b1; --f4: #979692; --f5: #808080; --f6: #5f5f5d;
+  --carcaca: #282828;
+  --mel: #e2b35c;          /* só para o que a pessoa mudou */
+  --mel-tinta: #2a1f08;
+}
+:root, :root[data-tema="escuro"] {
+  color-scheme: dark;
+  --parede: #1d1d1d; --friso: #2b2b2b; --vinco: #131313;
+  --mesa: #333332; --placa: #1b1b1b; --placa-tinta: #ededec;
+  --tinta: #ededec; --tinta-2: var(--f2);
+  --marcado: var(--f1); --marcado-tinta: #1b1b1b;
+  --trilho: #858582; --sobre: #41413f; --falha: #ffb3a1;
+  --sombra: rgb(0 0 0 / .6);
+}
+:root[data-tema="claro"] {
+  color-scheme: light;
+  --parede: #dcdcda; --friso: #e9e9e7; --vinco: #cbcbc8;
+  --mesa: #f1f1ef; --placa: #282828; --placa-tinta: #f4f4f2;
+  --tinta: #1d1d1d; --tinta-2: #4d4d4b;
+  --marcado: #282828; --marcado-tinta: #f4f4f2;
+  --trilho: #80807d; --sobre: #dededb; --falha: #9a2410;
+  --sombra: rgb(30 30 28 / .4);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column; isolation: isolate;
+  font: 400 14px/1.4 "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  background: var(--mesa); color: var(--tinta);
+}
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; }
+:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+#painel:focus { outline: none; }
+
+/* Parede frisada atrás, mesa à frente, como nas artes de produto da Akko. */
+#app {
+  --lado: clamp(24px, 3vw, 56px);
+  --painel: clamp(218px, 25vh, 290px);
+  --alto: calc(100vh - var(--bancada, 0px) - var(--painel) - 62px - 48px - 22px);
+  --largo: min(100vw - 2 * var(--lado), var(--alto) * 2.6);
+  flex: 1; min-height: 0; display: grid; position: relative;
+  grid-template: 62px auto minmax(0, 1fr) 48px / minmax(0, 1fr);
+}
+#app::before {
+  content: ""; position: absolute; inset: 0 0 auto; z-index: -1;
+  height: calc(62px + var(--largo) / 2.6 * .7);
+  background: repeating-linear-gradient(148deg, var(--vinco) 0 2px, var(--parede) 4px 12px, var(--friso) 17px 18px);
+}
+header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; padding: 0 var(--lado); }
+.quem { min-width: 0; }
+h1 { font: 600 21px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+.quem p { font-size: 13px; color: var(--tinta-2); }
+
+/* Plaquetas pretas das artes: tudo que se aciona. */
+#modulos { display: flex; background: var(--placa); border-radius: 6px; padding: 3px; }
+#modulos button { padding: 6px 18px 7px; border-radius: 4px; color: var(--placa-tinta); }
+#modulos button[aria-current] { background: var(--f1); color: #1b1b1b; font-weight: 600; }
+#modulos button:focus-visible { outline-color: var(--f1); outline-offset: -4px; }
+#modulos button[aria-current]:focus-visible { outline-color: #1b1b1b; }
+#perfis { justify-self: end; display: flex; align-items: center; gap: 10px; }
+#perfis [role="radiogroup"] { display: flex; gap: 3px; }
+.botao { padding: 6px 14px 7px; border-radius: 6px; background: var(--placa); color: var(--placa-tinta); white-space: nowrap; }
+.botao:hover:not(:disabled) { background: #000; }
+.botao:disabled { background: none; color: var(--tinta-2); box-shadow: inset 0 0 0 1px var(--trilho); }
+.reflexo { opacity: .12; }
+.apagado .reflexo, .sem-luz .reflexo { opacity: 0; }
+
+.palco { display: grid; place-items: center; }
+#teclado { width: var(--largo); }
+svg { display: block; width: 100%; overflow: visible; }
+.sombra { filter: drop-shadow(0 16px 14px var(--sombra)); }
+.tecla { outline: none; }
+.apagado .topo { opacity: .45; }
+.apagado .tecla text { opacity: .7; }
+.apagado .chama .topo, .apagado .chama text { opacity: 1; }
+.tecla text { font: 600 23px "Segoe UI Variable Small", "Segoe UI", sans-serif; fill: #fff; text-anchor: middle; }
+.placa-mel, .anel { fill: none; }
+.mudada .placa-mel { fill: var(--mel); }
+.mudada text { fill: var(--mel-tinta); }
+.escolher .tecla { cursor: pointer; }
+.escolher .tecla:hover .topo { filter: brightness(1.12); }
+.escolhida .anel, .chama .anel { stroke: #fff; stroke-width: 7; }
+.tecla:focus-visible .anel { stroke: #fff; stroke-width: 7; stroke-dasharray: 14 8; }
+.faixa-lateral { cursor: pointer; }
+
+/* Mesa de controles */
+#painel { padding: 14px var(--lado) 6px; overflow-y: auto; min-height: 0; }
+.luz { display: grid; grid-template-columns: minmax(0, 1fr) minmax(392px, 34%); gap: 10px clamp(28px, 4vw, 72px); }
+.alvos { display: flex; gap: 20px; margin-bottom: 8px; }
+.alvos button {
+  padding: 0 0 4px; font: 600 17px/1.3 "Segoe UI Variable Display", "Segoe UI", sans-serif; color: var(--tinta-2);
+  border-bottom: 3px solid transparent;
+}
+.alvos button[aria-checked="true"] { color: var(--tinta); border-color: currentColor; }
+.efeitos { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 2px 4px; }
+.efeitos button { text-align: left; padding: clamp(5px, .8vh, 9px) 10px clamp(6px, .9vh, 10px); border-radius: 5px; line-height: 1.3; white-space: nowrap; }
+.efeitos button:hover:not(:disabled) { background: var(--sobre); }
+button:disabled { cursor: default; }
+.ajustes { display: grid; gap: clamp(6px, 1.4vh, 16px); align-content: start; }
+.linha { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 32px; }
+.linha > .vazio { grid-column: 2 / -1; color: var(--tinta-2); }
+.valor { min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+.era { background: var(--mel); color: var(--mel-tinta); border-radius: 9px; padding: 0 8px 1px; font-size: 12px; white-space: nowrap; }
+.cores { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.linha > .cores:last-child { grid-column: 2 / -1; }
+.cores button { width: 23px; height: 23px; padding: 0; border-radius: 5px; background: var(--c); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .45); }
+.cores .arco { width: 48px; background: linear-gradient(90deg, #f33, #fd0, #3d5, #2cf, #46f, #f3a); }
+.cores [aria-checked="true"], .cores .sim { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.cores label { position: relative; padding: 2px 9px 3px; border-radius: 5px; background: var(--placa); color: var(--placa-tinta); font-size: 13px; cursor: pointer; }
+.cores label input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.cores button:focus-visible, .cores label:focus-within { outline: 2px dashed var(--tinta); outline-offset: 3px; }
+.opcoes { display: flex; gap: 4px; flex-wrap: wrap; }
+.opcoes button, #perfis [role="radio"] { background: var(--placa); color: var(--placa-tinta); padding: 5px 12px 6px; border-radius: 5px; }
+#perfis [role="radio"] { width: 32px; padding-inline: 0; }
+.efeitos button[aria-checked="true"], .opcoes button[aria-checked="true"], #perfis [aria-checked="true"] {
+  background: var(--marcado); color: var(--marcado-tinta); font-weight: 600;
+}
+.efeitos button[aria-checked="true"]:hover:not(:disabled) { background: var(--marcado); }
+:root[data-tema="claro"] .opcoes button, :root[data-tema="claro"] #perfis [role="radio"] { background: #fff; color: var(--tinta); box-shadow: inset 0 0 0 1px var(--trilho); }
+:root[data-tema="claro"] .opcoes button[aria-checked="true"], :root[data-tema="claro"] #perfis [aria-checked="true"] { background: var(--marcado); color: var(--marcado-tinta); }
+
+input[type="range"] { appearance: none; width: 100%; height: 26px; margin: 0; background: none; cursor: pointer; }
+input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 3px; background: var(--trilha, linear-gradient(90deg, var(--tinta) var(--p), transparent var(--p))); box-shadow: 0 0 0 1px var(--trilho); }
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 5px;
+  background: linear-gradient(#e4e4e4 0 62%, #6a6b6c 62%); box-shadow: 0 0 0 1px #1b1b1b, 0 2px 3px rgb(0 0 0 / .4);
+}
+input[type="range"]:disabled { cursor: default; }
+input[type="range"]:disabled::-webkit-slider-thumb { background: var(--f5); }
+
+/* Teclas */
+.teclas { display: grid; grid-template-columns: minmax(200px, 25%) minmax(0, 1fr); gap: 0 clamp(28px, 4vw, 72px); height: 100%; }
+h2 { font: 600 clamp(20px, 3vh, 30px)/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+.tecla-atual p { color: var(--tinta-2); margin: 4px 0 12px; }
+.tecla-atual .acoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.funcoes { display: flex; flex-direction: column; min-height: 0; }
+.busca { display: flex; gap: 6px 14px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.busca input { width: 210px; padding: 5px 11px 6px; border: 1px solid var(--trilho); border-radius: 6px; background: transparent; }
+.busca input::placeholder { color: var(--tinta-2); opacity: 1; }
+.grupos { display: flex; flex-wrap: wrap; gap: 2px; }
+.grupos button { padding: 5px 8px 6px; color: var(--tinta-2); }
+.grupos button[aria-pressed="true"] { color: var(--tinta); box-shadow: inset 0 -3px 0 var(--tinta); }
+.funcoes .efeitos { grid-template-columns: repeat(auto-fill, minmax(max(112px, 9em), 1fr)); overflow-y: auto; align-content: start; min-height: 0; padding: 3px; }
+
+/* Visão geral, ausência e falhas */
+h3 { margin-bottom: 3px; font: 600 17px/1.3 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+.geral { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 16px 32px; }
+.geral p { color: var(--tinta-2); max-width: 30ch; }
+.ir { padding: 0; margin-top: 8px; text-decoration: underline 1px; text-underline-offset: 3px; }
+table { border-collapse: collapse; }
+th, td { font-weight: 400; text-align: left; padding: 1px 18px 1px 0; }
+th { color: var(--tinta-2); }
+.ajuda { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px clamp(28px, 4vw, 72px); }
+.ajuda p { color: var(--tinta-2); max-width: 46ch; }
+.ajuda .botao { margin-top: 10px; }
+
+footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 var(--lado) 6px; }
+#gravacao { color: var(--tinta-2); }
+#gravacao.falha { color: var(--falha); font-weight: 600; }
+#voltas { display: flex; gap: 6px; }
+
+@media (min-width: 1600px) and (min-height: 940px) { #app { font-size: 16px; } .efeitos { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } h3, .alvos button { font-size: 20px; } h1 { font-size: 25px; } .quem p, .cores label, .era { font-size: 14px; } }
+
+#bancada { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 6px 14px; background: #fff; color: #222; font-size: 12px; color-scheme: light; }
