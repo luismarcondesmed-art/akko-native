@@ -434,7 +434,7 @@ fn formato_do_perfil_que_a_tela_recebe() {
         serde_json::to_value(ErroGravacao::NaoConferiu { lido }).unwrap(),
         serde_json::json!({"tipo": "naoConferiu", "lido": {"numero": 3}})
     );
-    assert_eq!(serde_json::to_value(Alvo::TODOS).unwrap(), serde_json::json!(["principal", "lateral", "perfil", "tecla", "sono", "debounce", "macro"]));
+    assert_eq!(serde_json::to_value(Alvo::TODOS).unwrap(), serde_json::json!(["principal", "lateral", "perfil", "tecla", "sono", "debounce", "cores", "macro"]));
 }
 
 #[test]

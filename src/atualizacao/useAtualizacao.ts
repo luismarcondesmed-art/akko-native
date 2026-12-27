@@ -9,6 +9,9 @@ export type Situacao =
   | { tipo: "pronta"; versao: string }
   | { tipo: "falhou"; texto: string; versao?: string };
 
+/** O app fica aberto por dias. */
+const PROCURAR_DE_NOVO = 6 * 60 * 60 * 1000;
+
 /** No navegador comum, `?atualizacao=0.9.0` simula uma versão nova. */
 const simulada = import.meta.env.DEV && !isTauri() ? new URLSearchParams(location.search).get("atualizacao") : null;
 
@@ -26,28 +29,38 @@ export function useAtualizacao(ocupado: boolean) {
   const [situacao, setSituacao] = useState<Situacao>({ tipo: "parada" });
   const emCurso = useRef(false);
 
-  /** Ao abrir, sem internet, não há o que dizer. */
+  /** Já baixada: procurar de novo a descartaria. */
+  const baixada = useRef(false);
+
+  /** Calada: sem novidade ou sem internet, não há o que dizer. */
   const procurar = useCallback(async (calada = false) => {
-    if (emCurso.current) return;
+    if (emCurso.current || baixada.current) return;
     emCurso.current = true;
     if (!calada) setSituacao({ tipo: "procurando" });
     try {
       const versao = await procurarVersao();
-      setSituacao(versao ? { tipo: "nova", versao } : { tipo: calada ? "parada" : "emDia" });
+      if (versao) setSituacao({ tipo: "nova", versao });
+      else if (!calada) setSituacao({ tipo: "emDia" });
     } catch {
       if (!calada) setSituacao({ tipo: "falhou", texto: "Não foi possível procurar. Confira a internet e tente de novo." });
     } finally {
       emCurso.current = false;
     }
   }, []);
-  useEffect(() => void procurar(true), [procurar]);
+  useEffect(() => {
+    void procurar(true);
+    const t = setInterval(() => void procurar(true), PROCURAR_DE_NOVO);
+    return () => clearInterval(t);
+  }, [procurar]);
 
   const atualizar = async (versao: string) => {
     if (emCurso.current) return;
     emCurso.current = true;
+    baixada.current = false;
     setSituacao({ tipo: "baixando", versao, parte: null });
     try {
       await baixar((parte) => setSituacao({ tipo: "baixando", versao, parte }));
+      baixada.current = true;
       setSituacao({ tipo: "pronta", versao });
     } catch {
       setSituacao({ tipo: "falhou", versao, texto: "A atualização não foi baixada. Nada mudou no app." });
@@ -60,8 +73,10 @@ export function useAtualizacao(ocupado: boolean) {
     if (situacao.tipo !== "pronta" || ocupado) return;
     setSituacao({ tipo: "instalando" });
     if (isTauri()) {
-      invoke("instalar_atualizacao").catch(() =>
-        setSituacao({ tipo: "falhou", versao: situacao.versao, texto: "O instalador não abriu. Feche e abra o app antes de tentar de novo." }));
+      invoke("instalar_atualizacao").catch(() => {
+        baixada.current = false;
+        setSituacao({ tipo: "falhou", versao: situacao.versao, texto: "O instalador não abriu. Feche e abra o app antes de tentar de novo." });
+      });
     }
   }, [situacao, ocupado]);
 

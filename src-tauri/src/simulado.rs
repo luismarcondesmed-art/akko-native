@@ -4,6 +4,7 @@ use crate::canal::{Canal, Dispositivo, Erro, Evento};
 use crate::barramento::{Barramento, Porta};
 use crate::permitidos::{self, Guarda};
 use crate::originais::macros::MacroSalva;
+use crate::protocolo::cores::Cores;
 use crate::protocolo::macros::MacroCrua;
 use crate::protocolo::quadro::{Checksum, Quadro, montar};
 use crate::relogio::Relogio;
@@ -139,6 +140,10 @@ pub struct Estado {
     pub macros_atrasadas: usize,
     /// Perde o canal ao receber esta página, que não chega.
     pub macro_cai_na_pagina: Option<u8>,
+    /// O mesmo para as cores.
+    pub cores_caem_na_pagina: Option<u8>,
+    /// Mexe em cada página de cores recebida.
+    pub ao_gravar_cores: Option<fn(&mut Quadro)>,
     /// A página recebida também vai para a macro 5.
     pub macro_atinge_outra: bool,
     /// Gravar uma tecla também estraga a macro 0.
@@ -211,6 +216,8 @@ impl Simulado {
             ao_gravar_macro: None,
             macros_atrasadas: 0,
             macro_cai_na_pagina: None,
+            cores_caem_na_pagina: None,
+            ao_gravar_cores: None,
             macro_atinge_outra: false,
             macro_muda_com_a_tecla: false,
             macros_antigas: vec![[0; 256]; 32],
@@ -291,6 +298,17 @@ impl Estado {
         }
         if self.macro_so_no_fim && q[4] == 1 {
             self.macros[q[1] as usize] = self.macros_na_ram[q[1] as usize];
+        }
+    }
+
+    fn receber_cores(&mut self, q: &Quadro) {
+        let inicio = q[3] as usize * 56;
+        for (i, b) in q[8..8 + q[4] as usize].iter().enumerate() {
+            let n = inicio + i;
+            let chave = [0x8C, q[1], 0xFF, (n / 64) as u8, 0];
+            let mut pagina = self.pagina_em(chave);
+            pagina[n % 64] = *b;
+            self.paginas.insert(chave, pagina);
         }
     }
 
@@ -378,17 +396,18 @@ impl Canal for Simulado {
             f();
         }
         let mut e = self.0.borrow_mut();
-        if q[0] == 0x0B && !e.guarda.liberar(q) {
+        let em_paginas = matches!(q[0], 0x0B | 0x0C);
+        if em_paginas && !e.guarda.liberar(q) {
             return Err(Erro::ComandoBloqueado(q[0]));
         }
-        assert!(q[0] == 0x0B || e.guarda.liberar(q), "comando proibido {:02X?}", &q[..9]);
+        assert!(em_paginas || e.guarda.liberar(q), "comando proibido {:02X?}", &q[..9]);
         if let Some(n) = &mut e.envios_ate_desconectar {
             if *n == 0 {
                 return Err(Erro::Desconectado);
             }
             *n -= 1;
         }
-        if q[0] == 0x0B && e.macro_cai_na_pagina == Some(q[2]) {
+        if q[0] == 0x0B && e.macro_cai_na_pagina == Some(q[2]) || q[0] == 0x0C && e.cores_caem_na_pagina == Some(q[3]) {
             e.envios_ate_desconectar = Some(0);
             return Err(Erro::Desconectado);
         }
@@ -424,6 +443,14 @@ impl Canal for Simulado {
         if q[0] == 0x0B {
             e.gravacoes.push(*q);
             e.receber_macro(*q);
+        }
+        if q[0] == 0x0C {
+            e.gravacoes.push(*q);
+            let mut q = *q;
+            if let Some(f) = e.ao_gravar_cores {
+                f(&mut q);
+            }
+            e.receber_cores(&q);
         }
         if q[0] == 0x11 {
             e.gravacoes.push(*q);
@@ -505,18 +532,22 @@ impl Canal for Simulado {
         Ok(r)
     }
 
+    fn preparar_cores(&self, padrao: u8, cores: &Cores) -> bool {
+        self.0.borrow_mut().guarda.preparar_cores(padrao, cores)
+    }
+
     fn preparar_macro(&self, indice: u8, m: &MacroCrua, salva: Option<&MacroSalva>) -> bool {
         self.0.borrow_mut().guarda.preparar_macro(indice, m, salva)
     }
 
-    fn abandonar_macro(&self) {
-        self.0.borrow_mut().guarda.abandonar_macro();
+    fn abandonar_paginas(&self) {
+        self.0.borrow_mut().guarda.abandonar_paginas();
     }
 
     fn eventos(&self) -> Vec<Evento> {
         let mut e = self.0.borrow_mut();
         let mut v = std::mem::take(&mut e.avisos_soltos);
-        if matches!(e.ultimo, 4 | 6 | 7 | 8 | 0x0A | 0x0B | 0x11) && !e.avisos.is_empty() {
+        if matches!(e.ultimo, 4 | 6 | 7 | 8 | 0x0A..=0x0C | 0x11) && !e.avisos.is_empty() {
             v.push(e.avisos.remove(0));
         }
         v

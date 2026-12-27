@@ -15,7 +15,7 @@ export const JUNTO = 5;
 
 export const MODIFICADORES = [["Control", ["ControlLeft", "ControlRight"]], ["Shift", ["ShiftLeft", "ShiftRight"]], ["Alt", ["AltLeft", "AltRight"]], ["Meta", ["MetaLeft", "MetaRight"]]] as const;
 /** Volume, música e programas continuam fazendo o que fazem. */
-const DO_SISTEMA = /^(Audio|Media|Launch|Brightness)/;
+export const DO_SISTEMA = /^(Audio|Media|Launch|Brightness)/;
 /** Sem `code`, a letra em `key` pode mudar entre a descida e a subida: "A" com Shift, "a" sem. */
 export const idDe = (e: KeyboardEvent) => e.code || (e.key.length > 1 ? e.key : `#${e.keyCode}`);
 

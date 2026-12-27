@@ -62,7 +62,7 @@ export interface Configuracao {
 export type AlvoLuz = "principal" | "lateral";
 /** Os que se desfazem sem dizer mais nada; as teclas têm comandos próprios. */
 export type AlvoComVolta = AlvoLuz | "sono" | "debounce";
-export type Alvo = AlvoComVolta | "perfil" | "tecla" | "macro";
+export type Alvo = AlvoComVolta | "perfil" | "tecla" | "cores" | "macro";
 
 export type MotivoBloqueio = "naoLiberada" | "semTeclado" | "soPeloCabo" | "lendo";
 
@@ -152,6 +152,16 @@ export interface Macros {
   progresso: { indice: number; pagina: number; paginas: number } | null;
 }
 
+/** Cor de cada tecla em um dos cinco padrões. */
+export interface Cores {
+  /** De 1 a 5. */
+  padrao: number;
+  /** 128, por índice da matriz: "#0A64FF". */
+  valores: string[];
+  podeDesfazer: boolean;
+  podeVoltar: boolean;
+}
+
 export type FaltaDaCopia = "nenhuma" | "incompleta" | "antiga";
 
 export interface Estado {
@@ -168,6 +178,7 @@ export interface Estado {
   copia: Progresso | null;
   /** `null`: ainda não lidas. Some quando o painel é relido. */
   teclas: Teclas | null;
+  cores: Cores | null;
   /** Também somem quando o painel é relido. */
   macros: Macros | null;
   /** `feitos` volta a zero quando a leitura recomeça. */
@@ -185,7 +196,7 @@ export const ESTADO_INICIAL: Estado = {
   lidoEm: null,
   gravacao: {
     bloqueio: "semTeclado",
-    bloqueioPorAlvo: { principal: "semTeclado", lateral: "semTeclado", perfil: "semTeclado", tecla: "semTeclado", sono: "semTeclado", debounce: "semTeclado", macro: "semTeclado" },
+    bloqueioPorAlvo: { principal: "semTeclado", lateral: "semTeclado", perfil: "semTeclado", tecla: "semTeclado", sono: "semTeclado", debounce: "semTeclado", cores: "semTeclado", macro: "semTeclado" },
     porConexao: { cabo: [], receptor: [] },
     liberadas: [],
     emAndamento: [],
@@ -198,6 +209,7 @@ export const ESTADO_INICIAL: Estado = {
   },
   copia: null,
   teclas: null,
+  cores: null,
   macros: null,
   leituraDasMacros: null,
 };
@@ -248,7 +260,7 @@ export type ErroGravacao =
   /** Só pelo receptor. `enviado`: não se sabe se ele recebeu; sem isso, nada saiu. */
   | { tipo: "tecladoDormiu"; enviado: boolean }
   // Foi enviado:
-  | { tipo: "naoConferiu"; lido: Luz | Sono | { debounce: number } | { numero: number } | { valor: string; outras: number[]; macroMudou?: boolean } }
+  | { tipo: "naoConferiu"; lido: Luz | Sono | { debounce: number } | { coresDiferentes: number } | { numero: number } | { valor: string; outras: number[]; macroMudou?: boolean } }
   | { tipo: "incerto"; caboSaiu: boolean; /** Só pelo receptor. */ causa: "receptorCaiu" | "caboLigado" | null; mensagem: string };
 
 export interface Resumo {
@@ -337,6 +349,12 @@ export interface Fonte {
   desfazerTecla(perfil: number, indice: number): Promise<ResultadoGravacao>;
   restaurarTecla(perfil: number, indice: number): Promise<ResultadoGravacao>;
   voltarTeclaAoOriginal(perfil: number, indice: number): Promise<ResultadoGravacao>;
+  /** As cores chegam pelo estado. Em todos, `padrao` vai de 1 a 5. */
+  lerCores(padrao: number): Promise<void>;
+  /** Só as teclas que mudam, por índice. */
+  gravarCores(padrao: number, cores: Record<string, string>): Promise<ResultadoGravacao>;
+  desfazerCores(padrao: number): Promise<ResultadoGravacao>;
+  voltarCoresAoOriginal(padrao: number): Promise<ResultadoGravacao>;
   /** Responde quando a leitura termina; as macros chegam pelo estado. Em todos, `indice` vai de 0 a 15. */
   lerMacros(): Promise<void>;
   gravarMacro(indice: number, macro: Macro, cienteDoRisco: boolean): Promise<ResultadoGravacao>;

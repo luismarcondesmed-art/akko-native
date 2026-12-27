@@ -3,15 +3,18 @@
 //! O canal real consulta esta lista antes de cada envio, para que um engano em
 //! qualquer outra parte do app não vire uma gravação no teclado. As gravações
 //! aceitas são só as das luzes (07 e 08), a do perfil ativo (04), a de uma única tecla
-//! (0A), a dos tempos de sono (11), a da resposta das teclas (06) e a de uma macro inteira (0B),
-//! com cada campo dentro do contrato e depois de o teclado dizer que é o modelo certo. Pelo receptor, todas menos as que envolvem macros.
+//! (0A), a dos tempos de sono (11), a da resposta das teclas (06), a das cores
+//! de um padrão (0C) e a de uma macro inteira (0B), com cada campo dentro do contrato e
+//! depois de o teclado dizer que é o modelo certo. Pelo receptor, todas menos as que
+//! envolvem macros.
 //!
-//! Uma macro vai em até quatro páginas. Ela é conferida inteira antes da primeira, e
-//! depois só passam as páginas dela, na ordem.
+//! Uma macro vai em até quatro páginas, e as cores, em sete. O conjunto é conferido
+//! inteiro antes da primeira, e depois só passam as páginas dele, na ordem.
 //!
 //! O quadro inteiro é conferido, não só o comando: não se sabe se o firmware
 //! verifica os limites dos índices que recebe.
 use crate::originais::macros::MacroSalva;
+use crate::protocolo::cores::{self, Cores};
 use crate::protocolo::debounce;
 use crate::protocolo::leitura::{CMD_IDENTIFICACAO, Identificacao};
 use crate::protocolo::luz::{self, AlvoLuz};
@@ -108,7 +111,7 @@ pub struct Guarda {
     /// Só no receptor: a próxima resposta buscada é a da identificação.
     perguntou: bool,
     confirmado: bool,
-    /// Páginas que faltam da macro preparada.
+    /// Páginas que faltam da macro ou das cores preparadas.
     paginas: VecDeque<Quadro>,
     /// A primeira já saiu.
     no_meio: bool,
@@ -122,7 +125,7 @@ impl Guarda {
     /// Confere uma macro inteira. Só depois disso as páginas dela passam, em ordem e
     /// uma vez cada. A que o app não sabe criar precisa estar salva no disco.
     pub fn preparar_macro(&mut self, indice: u8, m: &MacroCrua, salva: Option<&MacroSalva>) -> bool {
-        self.abandonar_macro();
+        self.abandonar_paginas();
         let pode = match m.forma() {
             Forma::Vazia | Forma::Editavel(_) => true,
             Forma::Preservada { .. } => salva.is_some_and(|s| s.e_de(indice, m)),
@@ -133,19 +136,29 @@ impl Guarda {
         true
     }
 
+    /// O mesmo para as cores de um padrão, que o receptor também aceita.
+    pub fn preparar_cores(&mut self, padrao: u8, c: &Cores) -> bool {
+        self.abandonar_paginas();
+        let Some(paginas) = cores::quadros(padrao, c) else { return false };
+        self.paginas = paginas.into();
+        true
+    }
+
     /// As páginas que faltam deixam de passar, e os outros comandos voltam.
-    pub fn abandonar_macro(&mut self) {
+    pub fn abandonar_paginas(&mut self) {
         self.paginas.clear();
         self.no_meio = false;
     }
 
     fn liberar_pagina(&mut self, q: &Quadro) -> bool {
-        if self.paginas.front() != Some(q) || !(self.no_meio || self.confirmado) {
+        // Pelo receptor o teclado pode sumir entre duas páginas, e voltar outro.
+        let certo = self.confirmado || self.no_meio && !self.sem_fio;
+        if self.paginas.front() != Some(q) || !certo {
             return false;
         }
         self.paginas.pop_front();
         self.no_meio = !self.paginas.is_empty();
-        self.confirmado = false;
+        self.confirmado &= self.sem_fio;
         self.ultimo = q[0];
         true
     }
@@ -154,8 +167,11 @@ impl Guarda {
     /// vale para uma única gravação: repetir exige perguntar de novo quem está lá.
     /// Pelo receptor, vale até o canal fechar ou o teclado sumir do rádio.
     pub fn liberar(&mut self, q: &Quadro) -> bool {
-        if q[0] == macros::CMD_GRAVAR || self.no_meio {
+        if let macros::CMD_GRAVAR | cores::CMD_GRAVAR = q[0] {
             return self.liberar_pagina(q);
+        }
+        if self.no_meio && !(self.sem_fio && comando_do_receptor(q)) {
+            return false;
         }
         let grava = gravacao_de_luz(q)
             || gravacao_de_perfil(q)
@@ -394,10 +410,40 @@ mod testes {
         g.recebido(&captura("8F"));
         assert!(!g.liberar(&q[0]), "cada preparo vale uma macro");
         assert!(g.preparar_macro(0, &longa(), None) && g.liberar(&q[0]));
-        g.abandonar_macro();
+        g.abandonar_paginas();
         assert!(!g.liberar(&q[1]), "abandonada");
         assert!(g.preparar_macro(0, &longa(), None) && !g.liberar(&q[0]), "a identificação já foi usada");
         assert!(g.liberar(&com_soma(&[0x8F])));
+    }
+
+    #[test]
+    fn cores_so_passam_preparadas_em_ordem_e_com_o_modelo_confirmado() {
+        let c = [9; 384];
+        let q = cores::quadros(4, &c).unwrap();
+        let status = com_soma(&[CMD_STATUS]);
+        assert!(!identificada(false, &captura("8F")).liberar(&q[0]), "sem preparar");
+        assert!(!Guarda::nova(false).preparar_cores(5, &c), "padrão que não existe");
+        let mut g = Guarda::nova(false);
+        assert!(g.preparar_cores(4, &c) && !g.liberar(&q[0]), "sem identificação");
+
+        let mut g = identificada(false, &captura("8F"));
+        assert!(g.preparar_cores(4, &c) && !g.liberar(&q[1]) && g.liberar(&q[0]));
+        for outra in [q[0], q[2], cores::quadros(3, &c).unwrap()[1], com_soma(&[0x8F]), com_soma(&[4, 1]), status] {
+            assert!(!g.liberar(&outra), "{:02X?}", &outra[..8]);
+        }
+        assert!(q[1..].iter().all(|p| g.liberar(p)) && !g.liberar(&q[6]));
+
+        // Pelo receptor, só os comandos dele passam no meio, e o teclado não pode sumir.
+        let mut g = Guarda::nova(true);
+        let mut buscar = [0; 64];
+        buscar[0] = CMD_BUSCAR_RESPOSTA;
+        assert!(g.liberar(&com_soma(&[0x8F])) && g.liberar(&buscar));
+        g.recebido(&captura("8F"));
+        assert!(g.preparar_cores(4, &c) && g.liberar(&q[0]) && g.liberar(&status) && g.liberar(&buscar));
+        assert!(!g.liberar(&com_soma(&[0x8F])) && !g.liberar(&com_soma(&[4, 1])));
+        assert!(g.liberar(&q[1]) && g.liberar(&status));
+        g.confirmado = false;
+        assert!(!g.liberar(&q[2]), "sumiu do rádio");
     }
 
     #[test]

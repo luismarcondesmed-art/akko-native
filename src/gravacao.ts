@@ -66,10 +66,11 @@ function ehErroGravacao(e: unknown): e is ErroGravacao {
 
 export function notaDaFalha(e: unknown, alvo: Alvo): Nota | null {
   const perfil = alvo === "perfil";
-  /** O que muda entre os dois ajustes do módulo Teclado; `null` nos outros alvos. */
+  /** O que muda entre os dois ajustes do módulo Teclado e as cores; `null` nos outros alvos. */
   const ajuste = alvo === "sono"
     ? { atual: "os tempos atuais", mudou: "Os tempos mudaram", onde: "A tabela" }
-    : alvo === "debounce" ? { atual: "a resposta atual das teclas", mudou: "A resposta das teclas mudou", onde: "O controle" } : null;
+    : alvo === "debounce" ? { atual: "a resposta atual das teclas", mudou: "A resposta das teclas mudou", onde: "O controle" }
+      : alvo === "cores" ? { atual: "as cores atuais", mudou: "As cores mudaram", onde: "O desenho" } : null;
   const falha = (texto: string): Nota => ({ texto, falha: true });
   if (!ehErroGravacao(e)) return falha(`O app não conseguiu fazer a gravação. ${e instanceof Error ? e.message : String(e)}`);
   switch (e.tipo) {
@@ -100,8 +101,10 @@ export function notaDaFalha(e: unknown, alvo: Alvo): Nota | null {
     case "semVolta":
       return falha("Não há mudança do app para desfazer.");
     case "mudouNoTeclado":
+      if (alvo === "cores") return falha("As cores mudaram no teclado, e o desenho já mostra as novas. Nada foi gravado. Confira e grave de novo.");
       return falha(`${ajuste ? `${ajuste.mudou} fora do app` : "A luz mudou pelo próprio teclado"}. O app não desfez, para manter essa mudança.`);
     case "naoConferiu":
+      if (alvo === "cores") return falha("Algumas teclas ficaram com outra cor. Grave de novo.");
       return falha(perfil
         ? "O teclado ficou em outro perfil. O número marcado é o que ele tem agora."
         : `O teclado ficou com outro valor. ${ajuste?.onde ?? "O desenho"} mostra o que ele tem agora.`);

@@ -9,6 +9,8 @@ Aplicativo para Windows que configura o teclado **Akko 5087 V3** mecânico, sem 
 ## O que ele faz
 
 - Luz das teclas e luz lateral: efeito, cor, brilho e velocidade
+- Cor de cada tecla, em cinco padrões: pinte no desenho, clicando ou arrastando, e grave
+- Guia dos atalhos da tecla Fn, no próprio desenho
 - Troca de teclas, combinações e funções de mídia, por perfil
 - Perfis 1 a 4, tempo até dormir e resposta das teclas (debounce)
 - Teste de teclas ao vivo: a tecla apertada acende no desenho
@@ -27,7 +29,7 @@ A partir da 0.6.0, o app avisa quando há versão nova e se atualiza quando voc�
 
 - **Só o 5087 V3 com ID 3095.** Qualquer outro modelo é reconhecido e deixado em paz.
 - **Receptor em hub USB:** em alguns hubs, como o de certos monitores, o receptor se desconecta quando o app fala com ele. O app para de tentar nessa porta. Ligue o receptor direto no computador ou use o cabo.
-- **Ainda faltam:** macros, atalhos com Fn, cor por tecla e restaurar uma cópia. A lista completa está em [docs/INVENTARIO.md](docs/INVENTARIO.md).
+- **Ainda faltam:** macros, mudar os atalhos com Fn e restaurar uma cópia. A lista completa está em [docs/INVENTARIO.md](docs/INVENTARIO.md).
 - O app não atualiza o firmware do teclado.
 
 ## Desenvolver

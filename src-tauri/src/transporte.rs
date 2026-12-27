@@ -6,6 +6,7 @@ use crate::protocolo::leitura::{
     CMD_DEBOUNCE, CMD_IDENTIFICACAO, CMD_LUZ_LATERAL, CMD_LUZ_PRINCIPAL, CMD_SONO, CMD_VERSAO_RADIO,
 };
 use crate::originais::macros::MacroSalva;
+use crate::protocolo::cores::{self, Cores};
 use crate::protocolo::macros::{self, MacroCrua};
 use crate::protocolo::quadro::{Checksum, Quadro, montar};
 use crate::protocolo::receptor::{ALVO_TECLADO, CMD_BUSCAR_RESPOSTA, CMD_SELECIONAR, CMD_STATUS, StatusReceptor};
@@ -27,7 +28,7 @@ const EVENTO_MEMORIA: u8 = 0x0F;
 /// Primeiro byte do aviso de troca de perfil; o segundo é o perfil, de 0 a 3.
 pub const EVENTO_PERFIL: u8 = 0x01;
 /// Valor do firmware de outro teclado; o site não espera nada além do envio.
-const ENTRE_PAGINAS_DA_MACRO: Duration = Duration::from_millis(30);
+const ENTRE_PAGINAS: Duration = Duration::from_millis(30);
 const ENTRE_AVISOS: Duration = Duration::from_millis(20);
 const AVISOS_ESPERADOS: usize = 50;
 /// Pelo receptor, pausa depois de gravar. No teste de 2026-12-24 nenhum aviso de fim chegou.
@@ -81,6 +82,12 @@ fn conferir_eco(comando: u8, r: Quadro) -> Result<Quadro, Erro> {
         return Err(Erro::SoEco(comando));
     }
     Ok(r)
+}
+
+/// As páginas de um padrão, se o canal as aceitar.
+fn cores_preparadas(canal: &dyn Canal, padrao: u8, c: &Cores) -> Result<Vec<Quadro>, EnvioParado> {
+    let paginas = cores::quadros(padrao, c).filter(|_| canal.preparar_cores(padrao, c));
+    paginas.ok_or(EnvioParado::NadaSaiu(Erro::ComandoBloqueado(cores::CMD_GRAVAR)))
 }
 
 /// Gravação de uma macro que não terminou.
@@ -187,17 +194,30 @@ impl Cabo {
         indice: u8,
         m: &MacroCrua,
         salva: Option<&MacroSalva>,
-        mut enviada: impl FnMut(usize),
+        enviada: impl FnMut(usize),
     ) -> Result<(), MacroParada> {
         let paginas = m.quadros(indice).filter(|_| self.canal.preparar_macro(indice, m, salva));
         let paginas = paginas.ok_or(MacroParada::NadaSaiu(Erro::ComandoBloqueado(macros::CMD_GRAVAR)))?;
+        self.gravar_paginas(&paginas, enviada)
+    }
+
+    /// Grava as cores de um padrão, de 0 a 4, do mesmo jeito.
+    pub fn gravar_cores(&mut self, padrao: u8, c: &Cores) -> Result<(), EnvioParado> {
+        let paginas = cores_preparadas(&*self.canal, padrao, c)?;
+        self.gravar_paginas(&paginas, |_| {}).map_err(|e| match e {
+            MacroParada::NadaSaiu(e) => EnvioParado::NadaSaiu(e),
+            MacroParada::NoMeio(e) => EnvioParado::NaoSeSabe(e),
+        })
+    }
+
+    fn gravar_paginas(&mut self, paginas: &[Quadro], mut enviada: impl FnMut(usize)) -> Result<(), MacroParada> {
         self.receber();
         self.avisos.clear();
         for (n, q) in paginas.iter().enumerate() {
-            self.relogio.esperar(if n == 0 { PAUSA } else { ENTRE_PAGINAS_DA_MACRO });
+            self.relogio.esperar(if n == 0 { PAUSA } else { ENTRE_PAGINAS });
             let enviado = if n == 0 { enviar(&*self.canal, &self.interromper, q) } else { self.canal.enviar(q) };
             if let Err(e) = enviado {
-                self.canal.abandonar_macro();
+                self.canal.abandonar_paginas();
                 let nada = n == 0 && matches!(e, Erro::Interrompido | Erro::ComandoBloqueado(_));
                 return Err(if nada { MacroParada::NadaSaiu(e) } else { MacroParada::NoMeio(e) });
             }
@@ -485,13 +505,30 @@ impl Receptor {
     /// Envia uma gravação, uma única vez, e espera o teclado terminar. O receptor não
     /// diz se ela chegou: quem chama precisa reler.
     pub fn gravar(&mut self, q: &Quadro) -> Result<(), EnvioParado> {
-        self.preparar_gravacao().map_err(EnvioParado::NadaSaiu)?;
-        self.relogio.esperar(PAUSA * 2);
-        self.canal.eventos();
-        self.avisos.clear();
-        enviar(&*self.canal, &self.interromper, q).map_err(EnvioParado::de)?;
-        self.ultima_gravacao = Some(*q);
-        self.em_duvida = true;
+        self.gravar_paginas(std::slice::from_ref(q))
+    }
+
+    /// Grava as cores de um padrão, de 0 a 4. Cada página espera o rádio ficar livre da
+    /// anterior.
+    pub fn gravar_cores(&mut self, padrao: u8, c: &Cores) -> Result<(), EnvioParado> {
+        let paginas = cores_preparadas(&*self.canal, padrao, c)?;
+        self.gravar_paginas(&paginas).inspect_err(|_| self.canal.abandonar_paginas())
+    }
+
+    fn gravar_paginas(&mut self, paginas: &[Quadro]) -> Result<(), EnvioParado> {
+        for (n, q) in paginas.iter().enumerate() {
+            // Com uma página já enviada, nenhuma falha quer dizer que nada mudou.
+            let parou = |e| if n == 0 { EnvioParado::de(e) } else { EnvioParado::NaoSeSabe(e) };
+            self.preparar_gravacao().map_err(|e| if n == 0 { EnvioParado::NadaSaiu(e) } else { EnvioParado::NaoSeSabe(e) })?;
+            self.relogio.esperar(PAUSA * 2);
+            if n == 0 {
+                self.canal.eventos();
+                self.avisos.clear();
+            }
+            enviar(&*self.canal, &self.interromper, q).map_err(parou)?;
+            self.ultima_gravacao = Some(*q);
+            self.em_duvida = true;
+        }
         let envio = self.relogio.agora();
         loop {
             self.relogio.esperar(ENTRE_AVISOS);

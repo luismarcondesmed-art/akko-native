@@ -29,7 +29,7 @@ fn vetores_do_contrato() {
 #[test]
 fn cada_efeito_escolhivel_gera_um_quadro_valido() {
     let c = catalogo().principal;
-    assert_eq!(c.efeitos.iter().filter(|e| e.escolhivel).count(), 20);
+    assert_eq!(c.efeitos.iter().filter(|e| e.escolhivel).count(), 21);
     for e in &c.efeitos {
         let r = com(modo(e.modo), LIDA);
         assert_eq!(r.is_ok(), e.escolhivel, "{}", e.nome);
@@ -56,7 +56,7 @@ fn velocidade_e_invertida() {
 fn recusa_o_que_o_efeito_nao_aceita() {
     let velocidade = MudancaLuz { velocidade: Some(1), ..Default::default() };
     let opcao = |o, m| MudancaLuz { opcao: Some(o), ..modo(m) };
-    for m in [brilho(5), velocidade, modo(0), modo(20), modo(13), opcao(0, 1), opcao(0, 4), opcao(2, 7)] {
+    for m in [brilho(5), velocidade, modo(0), modo(20), modo(21), opcao(5, 13), opcao(0, 1), opcao(0, 4), opcao(2, 7)] {
         assert!(com(m.clone(), LIDA).is_err(), "{m:?}");
     }
     assert!(com(cor("#FF0000"), [3, 2, 4, 8, 0, 0, 0]).is_err(), "neon não tem cor");
@@ -91,7 +91,7 @@ fn cor_pronta_e_preservada_ate_a_cor_mudar() {
 }
 
 #[test]
-fn efeitos_nao_escolhiveis_so_mudam_brilho_ou_saem() {
+fn efeitos_especiais_nao_aceitam_cor_e_nao_a_deixam() {
     let musica = [22, 0, 4, 0x14, 1, 2, 3];
     assert_eq!(com(brilho(2), musica).unwrap(), [22, 0, 2, 0x14, 1, 2, 3]);
     assert!(com(cor("#010203"), musica).is_err());
@@ -101,6 +101,9 @@ fn efeitos_nao_escolhiveis_so_mudam_brilho_ou_saem() {
     let por_tecla = [13, 0, 4, 0x20, 0, 0xC8, 0xC8];
     assert_eq!(com(brilho(2), por_tecla).unwrap(), [13, 0, 2, 0x20, 0, 0xC8, 0xC8]);
     assert_eq!(com(modo(2), por_tecla).unwrap()[3], 7, "a cor dele não é do usuário");
+    let padrao = |o| MudancaLuz { opcao: Some(o), ..Default::default() };
+    assert_eq!(com(padrao(4), por_tecla).unwrap(), [13, 0, 4, 0x40, 0, 0xC8, 0xC8]);
+    assert!(com(padrao(5), por_tecla).is_err() && com(cor("#010203"), por_tecla).is_err());
 }
 
 #[test]

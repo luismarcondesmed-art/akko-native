@@ -1,6 +1,7 @@
 //! Valores que o teclado tinha antes da primeira gravação do app, guardados em
 //! disco para que sempre haja volta. Um valor salvo nunca é sobrescrito.
 use crate::protocolo::macros::MacroCrua;
+use crate::protocolo::cores::{Cores, PADROES};
 use crate::protocolo::debounce;
 use crate::protocolo::luz::{AlvoLuz, Bytes, bytes};
 use crate::protocolo::perfil;
@@ -21,6 +22,7 @@ pub const ARQUIVO: &str = "originais.json";
 const ARQUIVO_DAS_TECLAS: &str = "originais-teclas.json";
 const ARQUIVO_DO_SONO: &str = "originais-sono.json";
 const ARQUIVO_DO_DEBOUNCE: &str = "originais-debounce.json";
+const ARQUIVO_DAS_CORES: &str = "originais-cores.json";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct Original {
@@ -54,6 +56,23 @@ struct RespostaOriginal {
     bytes: String,
     /// Em ms desde 1970.
     data: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct CoresOriginais {
+    id: u32,
+    /// De 0 a 4.
+    padrao: u8,
+    /// Em hexadecimal.
+    bytes: String,
+    /// Em ms desde 1970.
+    data: u64,
+}
+
+impl CoresOriginais {
+    fn cores(&self) -> Option<Cores> {
+        bytes_de(&self.bytes)?.try_into().ok()
+    }
 }
 
 impl RespostaOriginal {
@@ -128,6 +147,7 @@ pub struct Originais {
     teclas: Lista<TeclaOriginal>,
     sono: Lista<RespostaOriginal>,
     debounce: Lista<RespostaOriginal>,
+    cores: Lista<CoresOriginais>,
     pub macros: macros::MacrosGuardadas,
 }
 
@@ -137,7 +157,9 @@ impl Originais {
         let teclas = caminho.with_file_name(ARQUIVO_DAS_TECLAS);
         let sono = caminho.with_file_name(ARQUIVO_DO_SONO);
         let debounce = caminho.with_file_name(ARQUIVO_DO_DEBOUNCE);
+        let cores = caminho.with_file_name(ARQUIVO_DAS_CORES);
         Self {
+            cores: Lista::abrir(cores, |i: &CoresOriginais| i.padrao < PADROES && i.cores().is_some()),
             macros: macros::MacrosGuardadas::abrir(&caminho),
             sono: Lista::abrir(sono, |i: &RespostaOriginal| i.valor(sono::tempos).is_some()),
             debounce: Lista::abrir(debounce, |i: &RespostaOriginal| i.valor(debounce::valor).is_some()),
@@ -176,6 +198,18 @@ impl Originais {
     /// Guarda a resposta do teclado, se ainda não houver uma.
     pub fn guardar_debounce(&mut self, id: u32, q: &Quadro) -> Result<(), String> {
         self.debounce.guardar(id, q)
+    }
+
+    pub fn cores(&self, id: u32, padrao: u8) -> Option<Cores> {
+        self.cores.itens.iter().find(|i| i.id == id && i.padrao == padrao)?.cores()
+    }
+
+    /// Guarda as cores do padrão, se ainda não houver.
+    pub fn guardar_cores(&mut self, id: u32, padrao: u8, c: &Cores) -> Result<(), String> {
+        if self.cores(id, padrao).is_some() {
+            return Ok(());
+        }
+        self.cores.acrescentar(CoresOriginais { id, padrao, bytes: hex(c), data: agora_em_ms() })
     }
 
     /// Índice e valor das teclas do perfil que o app já gravou alguma vez.
@@ -219,13 +253,16 @@ pub(crate) fn escrever_ao_lado(caminho: &Path, texto: &str) -> std::io::Result<P
     Ok(novo)
 }
 
-fn hex(q: &Quadro) -> String {
-    q.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ")
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ")
 }
 
 fn quadro_de(texto: &str) -> Option<Quadro> {
-    let b: Vec<u8> = texto.split(' ').map(|x| u8::from_str_radix(x, 16)).collect::<Result<_, _>>().ok()?;
-    b.try_into().ok()
+    bytes_de(texto)?.try_into().ok()
+}
+
+fn bytes_de(texto: &str) -> Option<Vec<u8>> {
+    texto.split(' ').map(|x| u8::from_str_radix(x, 16)).collect::<Result<_, _>>().ok()
 }
 
 fn ler_hex(o: &Original) -> Option<Quadro> {

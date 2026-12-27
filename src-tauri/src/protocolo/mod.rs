@@ -1,4 +1,5 @@
 //! Protocolo HID dos teclados Akko (família ROYUAN). Ver docs/PROTOCOLO.md.
+pub mod cores;
 pub mod debounce;
 pub mod leitura;
 pub mod luz;

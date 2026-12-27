@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, type ReactNode, type RefObject } from "react";
 import matriz from "../../docs/dados/matriz-3095.json";
 import { LEGENDA } from "./legenda";
-import { animada, corDaBarra, corDaTecla } from "./luz";
+import { animada, corDaBarra, corDaTecla, corPintada } from "./luz";
 import { resumoLuz } from "./textos";
 import type { AlvoLuz, Luz } from "./tipos";
 
@@ -88,14 +88,15 @@ const Corpo = memo(function Corpo({ destaque }: { destaque: string[] }) {
 const semMovimento = matchMedia("(prefers-reduced-motion: reduce)");
 const QUADRO = 33; // ms, cerca de 30 por segundo
 
-function useLuz(svg: RefObject<SVGSVGElement | null>, luz: Luz | null, lateral: Luz | null) {
+function useLuz(svg: RefObject<SVGSVGElement | null>, luz: Luz | null, lateral: Luz | null, cores: string[] | null) {
   useEffect(() => {
     const todos = (classe: string) => [...svg.current!.querySelectorAll<SVGElement>(`.${classe}`)];
     const [frestas, reflexos, segmentos] = [todos("fresta"), todos("reflexo"), todos("segmento")];
 
     const pintar = (s: number) => {
       matriz.teclas.forEach((t, i) => {
-        frestas[i].style.fill = reflexos[i].style.fill = corDaTecla(luz, s, t.x + t.w / 2, t.y);
+        frestas[i].style.fill = reflexos[i].style.fill =
+          luz && cores ? corPintada(luz, cores[t.indice]) : corDaTecla(luz, s, t.x + t.w / 2, t.y);
       });
       segmentos.forEach((e, i) => {
         e.style.fill = corDaBarra(lateral, s, (i % SEGMENTOS) / (SEGMENTOS - 1));
@@ -121,18 +122,20 @@ function useLuz(svg: RefObject<SVGSVGElement | null>, luz: Luz | null, lateral: 
       cancelAnimationFrame(pedido);
       semMovimento.removeEventListener("change", comecar);
     };
-  }, [svg, luz, lateral]);
+  }, [svg, luz, lateral, cores]);
 }
 
 interface Props {
   luz: Luz | null;
   lateral: Luz | null;
+  /** Por índice, se a luz é a das cores por tecla. */
+  cores?: string[] | null;
   ligado: boolean;
   /** Teclas a mostrar claras quando o desenho está apagado. */
   destaque?: string[];
   /** Índices das teclas a contornar em mel: diferentes da cópia. */
   marcadas?: number[];
-  /** Camada do módulo Teclas, por cima das teclas. Com ela a luz sai de cena. */
+  /** Camada por cima das teclas: escolha, pintura ou atalhos. */
   escolha?: ReactNode;
   /** As teclas apertadas agora, por cima de tudo. */
   aoVivo?: ReactNode;
@@ -143,9 +146,9 @@ interface Props {
 }
 
 /** O teclado do usuário: a superfície comum a todos os módulos. Nunca desmonta. */
-export function DesenhoTeclado({ luz, lateral, ligado, destaque = SEM_DESTAQUE, marcadas, escolha, aoVivo, daCopia, aoClicar }: Props) {
+export function DesenhoTeclado({ luz, lateral, cores = null, ligado, destaque = SEM_DESTAQUE, marcadas, escolha, aoVivo, daCopia, aoClicar }: Props) {
   const svg = useRef<SVGSVGElement>(null);
-  useLuz(svg, luz, lateral);
+  useLuz(svg, luz, lateral, cores);
   const descrever = (l: Luz | null) => (l ? resumoLuz(l) : "não foi lida");
   const rotulo = escolha ? "Desenho do teclado" : ligado
     ? `${daCopia ? "Desenho com as luzes da cópia" : "Desenho do teclado"}. Luz das teclas: ${descrever(luz)}. Luz lateral: ${descrever(lateral)}.`

@@ -92,6 +92,19 @@ Exceção: ações que apagam muito (F25, importar por cima) ou que não têm vo
 - Perder o foco solta tudo. O que se aperta fica só na memória: nem log, nem disco.
 - Na captura de macro, o desenho mostra só o que ela captura.
 
+## Cores por tecla (F19)
+
+- É um efeito da luz das teclas, não um módulo. Ao escolhê-lo, "Padrão" e "Pincel" tomam o lugar de cor e direção, e o próprio desenho vira a tela.
+- Pintar não grava: gravar custa segundos pelo rádio. "Gravar cores" envia tudo de uma vez. O rascunho é por padrão e sobrevive à troca de padrão, de efeito e de módulo.
+- Um arrasto é um passo do Ctrl+Z. Sem rascunho, Ctrl+Z desfaz a última gravação, das cores ou da luz.
+- Antes de gravar, o app relê o padrão. Se ele mudou, nada é gravado e o rascunho fica.
+- Um padrão todo apagado se explica na mesa: é assim que o teclado vem.
+
+## Atalhos da tecla Fn (F28)
+
+- No módulo Teclado, no lugar do resumo, como as cópias. As legendas em mel são as mesmas do módulo Teclas.
+- São os de fábrica: o app não lê a camada Fn aqui. Fn+5 e Fn+Alt direito ficam de fora, porque não se sabe o que fazem.
+
 ## Atualização
 - Ao abrir, o app consulta `latest.json` na versão mais nova do GitHub. Sem internet, não diz nada.
 - Com versão nova, "Atualizar para X" aparece em mel no rodapé do módulo Teclado e em Sobre. Nada é baixado nem instalado sem esse clique.

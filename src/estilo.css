@@ -370,3 +370,18 @@ summary { cursor: pointer; }
 .novidade { background: var(--mel); color: var(--mel-tinta); }
 .novidade:hover { background: var(--mel); filter: brightness(1.08); }
 .procurar { display: flex; align-items: center; gap: 14px; margin: 12px 0; }
+
+/* Cores por tecla */
+.pintura { cursor: crosshair; touch-action: none; }
+.pintura .escolha { cursor: inherit; }
+.pintura .escolha:focus-visible .foco { stroke: #fff; }
+.amostras .apagador { background: linear-gradient(to top right, var(--mesa) calc(50% - 1px), var(--tinta) calc(50% - 1px) calc(50% + 1px), var(--mesa) calc(50% + 1px)); }
+.gravar-cores { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 34px; }
+
+/* Atalhos da tecla Fn */
+.atalhos { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 8px 28px; }
+.atalhos dl { margin: 6px 0 0; }
+.atalhos dl { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0 12px; line-height: 1.65; }
+.atalhos dl div { display: contents; }
+.atalhos dt { font-weight: 600; white-space: nowrap; color: var(--tinta); }
+.atalhos dd { margin: 0; white-space: nowrap; color: var(--tinta-2); }

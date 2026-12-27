@@ -47,7 +47,7 @@ O status compara com o app. Atualizado em 2026-12-24, na versão 0.3.0. Priorida
 
 | ID | Função | Prior. | Comandos | No site | No IOT Manager | Depende de | Status |
 |---|---|---|---|---|---|---|---|
-| F19 | Cor por tecla (5 padrões): pincel, borracha, cor aleatória, desfazer | 4 | `8C` / `0C` | sim [S] | — | local | falta |
+| F19 | Cor por tecla (5 padrões): pincel, borracha, cor aleatória, desfazer | 4 | `8C` / `0C` | sim [S] | — | local | feito na 0.7.0; no aparelho, só pelo receptor. Sem cor aleatória |
 | F20 | Animação por quadros e importação de GIF | 5 | `12` | sim [S] | — | local | falta |
 | F21 | Luz no ritmo da música | 5 | `07` modo 22 + `0D` | sim [S] | sim (`rhythm_service`) | IOT | falta |
 | F22 | Luz acompanha a tela | 5 | `07` modo 21 + `0E` | sim [S] | sim (`screen_capture_service`) | IOT | falta |
@@ -61,7 +61,7 @@ O status compara com o app. Atualizado em 2026-12-24, na versão 0.3.0. Priorida
 | F25 | Restaurar padrão de fábrica | 5 | `01` | sim [S] | — | local | falta |
 | F26 | Teste de teclas | 4 | — | sim (`/keyboard-testing`) [S] | — | local | sempre ligado sobre o desenho desde a 0.6.0 |
 | F27 | Idiomas (site: 14 + automático) | 4 | — | sim [S] | — | local | falta |
-| F28 | Guia de atalhos Fn e pareamento | 3 | — | não | — | local | falta |
+| F28 | Guia de atalhos Fn e pareamento | 3 | — | não | — | local | atalhos feitos na 0.7.0; falta o passo a passo do pareamento |
 | F29 | Iniciar com o Windows, bandeja, atualizar o app | 4 | — | parcial [S] | sim (autostart) | local | falta |
 | F30 | Conta: cadastro, login, senha | 7 | — | sim [S] | — | **servidor** | falta |
 | F31 | Comunidade: baixar/compartilhar luzes, animações, macros, configurações; curtir | 7 | — | sim [S] | — | **servidor** | falta |

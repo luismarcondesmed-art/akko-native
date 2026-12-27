@@ -19,7 +19,7 @@ fn liberadas() -> Vec<Alvo> {
 }
 
 /// App com tudo liberado e o teclado lido pelo receptor, com uma cópia das teclas.
-fn radio() -> Mesa {
+pub(super) fn radio() -> Mesa {
     let mut c = super::testes::cena();
     c.monitor.gravacoes.liberadas = liberadas();
     c.monitor.gravacoes.pelo_receptor = liberadas();
@@ -52,7 +52,7 @@ fn mudancas() -> [(Alvo, Operacao, u8); 7] {
 
 #[test]
 fn so_o_que_esta_na_lista_do_receptor() {
-    let testadas = [Alvo::Principal, Alvo::Lateral, Alvo::Perfil, Alvo::Tecla, Alvo::Sono, Alvo::Debounce];
+    let testadas = [Alvo::Principal, Alvo::Lateral, Alvo::Perfil, Alvo::Tecla, Alvo::Sono, Alvo::Debounce, Alvo::Cores];
     assert_eq!(LIBERADAS_PELO_RECEPTOR, testadas, "só depois do teste no aparelho; macros, nunca");
     let mut m = radio();
     m.c.monitor.gravacoes.pelo_receptor.clear();

@@ -2,6 +2,7 @@
 //! Regras em docs/contratos/F07.md, "Base comum das gravações", e F09.md.
 //! A das teclas está em teclas.rs; as do sono e da resposta das teclas, em ajustes.rs; a das macros, em macros.rs.
 use super::ajustes::{AjusteDebounce, AjusteSono, DesfazerAjuste};
+use super::cores::{CoresDesfeitas, PedidoDeCores};
 use super::macros::{BuscaDeMacros, DesfazerMacro, PedidoDeMacro, Uso};
 use super::teclas::{AcaoDeTecla, BuscaDeCopias, Desfeitas, FaltaDaCopia, PedidoDeTecla, TeclaLida};
 use super::{Conexao, Configuracao, ID_SUPORTADO, INTERVALO_BATIMENTO, Leitura, Monitor, Situacao, ler_teclado};
@@ -20,10 +21,11 @@ use std::collections::{BTreeMap, VecDeque};
 use std::time::Duration;
 
 /// O que o app pode gravar. Cada alvo só entra depois do seu teste no aparelho:
-/// estes entraram em 2026-12-23. `Alvo::Debounce` (F35), em 2026-12-24, pelo receptor.
+/// estes entraram em 2026-12-23. `Alvo::Debounce` (F35), em 2026-12-24, e
+/// `Alvo::Cores` (F19), em 2026-12-27, só pelo receptor.
 pub(super) const LIBERADAS: &[Alvo] =
-    &[Alvo::Principal, Alvo::Lateral, Alvo::Perfil, Alvo::Tecla, Alvo::Sono, Alvo::Debounce];
-/// O mesmo para o receptor 2,4 GHz (F40): todos passaram no teste de 2026-12-24. As
+    &[Alvo::Principal, Alvo::Lateral, Alvo::Perfil, Alvo::Tecla, Alvo::Sono, Alvo::Debounce, Alvo::Cores];
+/// O mesmo para o receptor 2,4 GHz (F40): todos passaram no teste. As
 /// macros não entram: `permitidos.rs` as recusa pelo rádio.
 pub(super) const LIBERADAS_PELO_RECEPTOR: &[Alvo] = LIBERADAS;
 /// Combinações de teclas (F14), gravadas pelo alvo `Tecla`. A releitura não mostra a
@@ -64,19 +66,21 @@ pub enum Alvo {
     Sono,
     /// "Resposta das teclas" na tela.
     Debounce,
+    /// Cor de cada tecla, em qualquer um dos padrões.
+    Cores,
     /// Qualquer uma delas. A liberação é por índice, fora de `LIBERADAS`.
     Macro,
 }
 
 impl Alvo {
-    pub const TODOS: [Self; 7] =
-        [Self::Principal, Self::Lateral, Self::Perfil, Self::Tecla, Self::Sono, Self::Debounce, Self::Macro];
+    pub const TODOS: [Self; 8] =
+        [Self::Principal, Self::Lateral, Self::Perfil, Self::Tecla, Self::Sono, Self::Debounce, Self::Cores, Self::Macro];
 
     fn luz(self) -> Option<AlvoLuz> {
         match self {
             Self::Principal => Some(AlvoLuz::Principal),
             Self::Lateral => Some(AlvoLuz::Lateral),
-            Self::Perfil | Self::Tecla | Self::Sono | Self::Debounce | Self::Macro => None,
+            Self::Perfil | Self::Tecla | Self::Sono | Self::Debounce | Self::Cores | Self::Macro => None,
         }
     }
 }
@@ -192,6 +196,9 @@ pub enum Lido {
     Tecla(TeclaLida),
     Sono(Sono),
     Debounce { debounce: u8 },
+    /// Quantas teclas ficaram com outra cor.
+    #[serde(rename_all = "camelCase")]
+    Cores { cores_diferentes: usize },
 }
 
 /// Por que uma gravação pelo receptor ficou sem conferência.
@@ -268,6 +275,8 @@ pub enum Operacao {
     MudarSono(MudancaSono),
     /// De 1 a 10. Só para `Alvo::Debounce`.
     MudarDebounce(u8),
+    /// Só para `Alvo::Cores`.
+    Cores(PedidoDeCores),
     /// Só para `Alvo::Macro`.
     Macro(PedidoDeMacro),
 }
@@ -279,6 +288,7 @@ impl Operacao {
             Self::Tecla(_) => alvo == Alvo::Tecla,
             Self::MudarSono(_) => alvo == Alvo::Sono,
             Self::MudarDebounce(_) => alvo == Alvo::Debounce,
+            Self::Cores(_) => alvo == Alvo::Cores,
             Self::Macro(_) => alvo == Alvo::Macro,
             Self::Mudar(_) => alvo.luz().is_some(),
             Self::Desfazer | Self::VoltarAoOriginal => matches!(alvo, Alvo::Sono | Alvo::Debounce) || alvo.luz().is_some(),
@@ -335,12 +345,13 @@ pub(super) struct Gravacoes {
     /// Por índice. Não são de um perfil: a troca dele não as esquece.
     pub(super) macros: BTreeMap<u8, DesfazerMacro>,
     /// Na ordem de `Alvo`.
-    filas: [Fila; 7],
+    filas: [Fila; 8],
     pedidos: u64,
     /// Na ordem de `AlvoLuz`.
     luzes: [PorLuz; 2],
     pub(super) sono: Option<DesfazerAjuste<Tempos>>,
     pub(super) debounce: Option<DesfazerAjuste<u8>>,
+    pub(super) cores: CoresDesfeitas,
     /// Último perfil lido.
     pub(super) perfil: Option<u8>,
     /// Avisos de perfil seguidos cuja releitura não trouxe novidade.
@@ -371,6 +382,7 @@ impl Gravacoes {
             luzes: Default::default(),
             sono: None,
             debounce: None,
+            cores: CoresDesfeitas::new(),
             perfil: None,
             avisos_vazios: 0,
             avisos_livres_em: Duration::ZERO,
@@ -397,6 +409,7 @@ impl Gravacoes {
         // Não se sabe se estes são de cada perfil.
         self.sono = None;
         self.debounce = None;
+        self.cores.clear();
     }
 
     pub(super) fn estado(&self, conexao: &Conexao, lendo: bool, lido: Option<&Configuracao>) -> EstadoDaGravacao {
@@ -611,6 +624,7 @@ impl<B: Barramento, P: FnMut(&super::Estado)> Monitor<B, P> {
             (Some(luz), _) => self.gravar_luz(luz, &operacoes, &mut recusas),
             (_, Operacao::Tecla(pedido)) => self.gravar_tecla(pedido),
             (_, Operacao::Macro(pedido)) => self.gravar_macro(pedido),
+            (_, Operacao::Cores(pedido)) => self.gravar_cores(pedido),
             _ if alvo == Alvo::Sono => self.gravar_ajuste::<AjusteSono>(&operacoes, &mut recusas),
             _ if alvo == Alvo::Debounce => self.gravar_ajuste::<AjusteDebounce>(&operacoes, &mut recusas),
             _ => self.trocar_perfil(&operacoes, &mut recusas),
@@ -781,6 +795,7 @@ impl<B: Barramento, P: FnMut(&super::Estado)> Monitor<B, P> {
             | Operacao::Tecla(_)
             | Operacao::MudarSono(_)
             | Operacao::MudarDebounce(_)
+            | Operacao::Cores(_)
             | Operacao::Macro(_) => unreachable!("têm as suas próprias filas"),
         };
 

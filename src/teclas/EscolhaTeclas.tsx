@@ -7,10 +7,10 @@ type Tecla = (typeof matriz.teclas)[number];
 
 const fileira = (t: Tecla) => Math.round(t.y > 1 ? t.y - 0.25 : t.y);
 const meio = (t: Tecla) => t.x + t.w / 2;
-const DIRECAO: Record<string, [number, number]> = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
+export const DIRECAO: Record<string, [number, number]> = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
 
 /** A tecla mais próxima na direção da seta. */
-function vizinha(de: Tecla, [dx, dy]: [number, number]): Tecla | undefined {
+export function vizinha(de: Tecla, [dx, dy]: [number, number]): Tecla | undefined {
   const longe = (t: Tecla) => (dx ? Math.abs(t.x - de.x) : Math.abs(fileira(t) - fileira(de)) * 100 + Math.abs(meio(t) - meio(de)));
   return matriz.teclas
     .filter((t) => (dx ? fileira(t) === fileira(de) && (t.x - de.x) * dx > 0 : (fileira(t) - fileira(de)) * dy > 0))

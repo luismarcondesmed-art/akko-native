@@ -28,7 +28,7 @@ const ligado: Estado = {
   teclado: { id: 3095, modelo: "5087 V3", firmware: "1.09" },
   configuracao,
   lidoEm: Date.now(),
-  gravacao: { ...ESTADO_INICIAL.gravacao, bloqueio: null, liberadas: ["principal", "lateral", "perfil", "tecla", "sono", "debounce"], combinacoesLiberadas: true },
+  gravacao: { ...ESTADO_INICIAL.gravacao, bloqueio: null, liberadas: ["principal", "lateral", "perfil", "tecla", "sono", "debounce", "cores"], combinacoesLiberadas: true },
 };
 
 const peloReceptor: Partial<Estado> = {
@@ -44,12 +44,12 @@ function completar(e: Estado): Estado {
   const receptor = PELO_RECEPTOR[cenario] ?? [];
   const lista = e.conexao.tipo === "receptor" ? receptor : cabo;
   const de = (a: Alvo) => (g.bloqueio === "semTeclado" ? "semTeclado" : lista.includes(a) ? (e.lendo ? "lendo" : null) : cabo.includes(a) ? "soPeloCabo" : "naoLiberada");
-  return { ...e, gravacao: { ...g, porConexao: { cabo, receptor }, bloqueioPorAlvo: { principal: de("principal"), lateral: de("lateral"), perfil: de("perfil"), tecla: de("tecla"), sono: de("sono"), debounce: de("debounce"), macro: de("macro") } } };
+  return { ...e, gravacao: { ...g, porConexao: { cabo, receptor }, bloqueioPorAlvo: { principal: de("principal"), lateral: de("lateral"), perfil: de("perfil"), tecla: de("tecla"), sono: de("sono"), debounce: de("debounce"), cores: de("cores"), macro: de("macro") } } };
 }
 const PELO_RECEPTOR: Record<string, Alvo[]> = {
-  "Receptor grava luz, perfil e sono": ["principal", "lateral", "perfil", "sono", "debounce"],
-  "Receptor grava também as teclas": ["principal", "lateral", "perfil", "sono", "debounce", "tecla"],
-  "Receptor grava teclas, com macros": ["principal", "lateral", "perfil", "sono", "debounce", "tecla"],
+  "Receptor grava luz, perfil e sono": ["principal", "lateral", "perfil", "sono", "debounce", "cores"],
+  "Receptor grava também as teclas": ["principal", "lateral", "perfil", "sono", "debounce", "tecla", "cores"],
+  "Receptor grava teclas, com macros": ["principal", "lateral", "perfil", "sono", "debounce", "tecla", "cores"],
 };
 const receptorGrava: Estado = { ...ligado, ...peloReceptor, gravacao: ligado.gravacao, bateria: { percentual: 64, atual: true } };
 
@@ -138,6 +138,10 @@ export const CENARIOS: Record<string, Estado> = {
   "Macros: leitura falha": comMacros([0], [0]),
   "Receptor grava teclas, com macros": { ...receptorGrava, gravacao: comMacros([0], [0]).gravacao },
   "Macros pelo receptor": { ...comMacros([0], [0]), ...peloReceptor, gravacao: { ...comMacros([0], [0]).gravacao, bloqueio: "soPeloCabo" } },
+  "Cores por tecla": {
+    ...ligado,
+    configuracao: { ...configuracao, luzPrincipal: { modo: 13, nome: "Cores por tecla", opcao: { codigo: 0, nome: "padrão 1" }, brilho: 4, velocidade: null, velocidadeMax: 4, cor: null } },
+  },
   Procurando: ESTADO_INICIAL,
   "Sem dispositivo": { ...ESTADO_INICIAL, conexao: { tipo: "semDispositivo" } },
   Identificando: { ...ESTADO_INICIAL, conexao: { tipo: "identificando" } },
@@ -153,6 +157,7 @@ export const CENARIOS: Record<string, Estado> = {
     ...ESTADO_INICIAL,
     conexao: { tipo: "erro", mensagem: "Falha de comunicação com o dispositivo USB: acesso negado" },
   },
+  "Receptor travado": { ...ESTADO_INICIAL, conexao: { tipo: "portaInstavel", emHub: false }, receptorPresente: true },
   "Porta instável no hub": { ...ESTADO_INICIAL, conexao: { tipo: "portaInstavel", emHub: true }, receptorPresente: true },
   "Porta instável": { ...ESTADO_INICIAL, conexao: { tipo: "portaInstavel", emHub: null }, receptorPresente: true },
   Lendo: { ...ligado, lendo: true },
@@ -181,6 +186,7 @@ export const DESFECHOS: Record<string, ErroGravacao | null> = {
   "Cópia antiga": null,
   "Outro perfil ativo": { tipo: "perfilInativo", ativo: 2 },
   "Teclas sem leitura": null,
+  "Cores sem leitura": null,
   // Só para as macros:
   "Macro em uso": null,
   "Incerto, cabo saiu": { tipo: "incerto", caboSaiu: true, causa: null, mensagem: "o dispositivo saiu do USB" },
@@ -231,7 +237,7 @@ const CATALOGO: Catalogo = {
       efeito(7, "Cobra", "vc", [0, "em Z"], [1, "espiral"]), efeito(8, "Ao toque", "vc"), efeito(9, "Convergência", "vc"),
       efeito(10, "Onda senoidal", "vc"), efeito(11, "Caleidoscópio", "vc", [0, "para fora"], [1, "para dentro"]),
       efeito(12, "Onda em linha", "vc"),
-      efeito(13, "Cores por tecla", "x", [0, "padrão 1"], [1, "padrão 2"], [2, "padrão 3"], [3, "padrão 4"], [4, "padrão 5"]),
+      efeito(13, "Cores por tecla", "", [0, "padrão 1"], [1, "padrão 2"], [2, "padrão 3"], [3, "padrão 4"], [4, "padrão 5"]),
       efeito(14, "Laser", "vc"), efeito(15, "Onda circular", "vc", [0, "anti-horário"], [1, "horário"]),
       efeito(16, "Cintilação", "vc"), efeito(17, "Chuva", "vc"), efeito(18, "Meteoro", "vc"), efeito(19, "Apaga ao toque", "vc"),
       efeito(21, "Cor da tela", "x"), efeito(22, "Música", "cx", [0, "vertical"], [1, "separado"], [2, "interseção"]),
@@ -506,6 +512,56 @@ async function gravarMacro(indice: number, operacao: string, nova: Guardada | un
 let copiaServe = false;
 let jaMudou = false;
 
+/** Cinco padrões, como o teclado de fábrica: cada um de uma cor, com as letras WASD em outra. */
+const padroes = ["#0A64FF", "#FF5500", "#00FF00", "#7700FF", "#000000"].map((cor) =>
+  Array.from({ length: 128 }, (_, i) => ([14, 9, 15, 21].includes(i) ? "#FFFFFF" : cor)));
+const voltasDasCores: { antes?: string[]; original?: string[] }[] = padroes.map(() => ({}));
+const coresDo = (padrao: number) => {
+  const { antes, original } = voltasDasCores[padrao - 1];
+  const valores = [...padroes[padrao - 1]];
+  return { padrao, valores, podeDesfazer: !!antes, podeVoltar: !!original && original.join() !== valores.join() };
+};
+
+async function lerCores(padrao: number) {
+  pedidos.push({ lerCores: padrao });
+  await esperar(500);
+  const motivo = atual.gravacao.bloqueioPorAlvo.cores;
+  if (motivo) throw { tipo: "bloqueada", motivo };
+  if (desfecho === "Cores sem leitura") throw { tipo: "semResposta", mensagem: "tempo esgotado" };
+  publicar({ ...atual, cores: coresDo(padrao) });
+}
+
+async function gravarCores(padrao: number, operacao: unknown, calcular: (v: string[]) => string[] | undefined): Promise<ResultadoGravacao> {
+  pedidos.push({ alvo: "cores", padrao, operacao });
+  const emAndamento = (sim: boolean) => ({ ...atual.gravacao, emAndamento: sim ? ["cores" as const] : [] });
+  const lista = padroes[padrao - 1];
+  publicar({ ...atual, gravacao: emAndamento(true) });
+  await esperar(DEMORA[desfecho] ?? 900);
+  const falhar = (e: ErroGravacao) => {
+    publicar({ ...atual, gravacao: emAndamento(false), cores: coresDo(padrao) });
+    throw e;
+  };
+  if (desfecho === "Mudou no teclado" && !jaMudou) {
+    jaMudou = true;
+    lista[0] = "#FFFF00";
+    return falhar({ tipo: "mudouNoTeclado" });
+  }
+  const novo = calcular(lista);
+  if (!novo) return falhar({ tipo: "semVolta" });
+  const erro = DESFECHOS[desfecho];
+  if (erro && some(erro)) {
+    const volta = { ...atual, gravacao: emAndamento(false), cores: null };
+    publicar(depoisDaFalha(erro, volta));
+    setTimeout(() => publicar(relido(erro, volta)), 3000);
+    throw erro;
+  }
+  if (erro && erro.tipo !== "mudouNoTeclado") return falhar(erro);
+  voltasDasCores[padrao - 1] = { antes: lista, original: voltasDasCores[padrao - 1].original ?? lista };
+  padroes[padrao - 1] = novo;
+  publicar({ ...atual, gravacao: emAndamento(false), cores: coresDo(padrao) });
+  return { gravou: true };
+}
+
 async function lerTeclas(perfil: number) {
   pedidos.push({ lerTeclas: perfil });
   await esperar(400);
@@ -622,6 +678,10 @@ export const fonteSimulada: Fonte = {
   desfazerTecla: (perfil, i) => gravarTecla(perfil, i, "desfazer", () => desfeitas[perfil][i]?.antes),
   restaurarTecla: (perfil, i) => gravarTecla(perfil, i, "restaurar", () => FABRICA[i]),
   voltarTeclaAoOriginal: (perfil, i) => gravarTecla(perfil, i, "original", () => originais[perfil][i]),
+  lerCores,
+  gravarCores: (p, cores) => gravarCores(p, cores, (v) => v.map((c, i) => cores[i] ?? c)),
+  desfazerCores: (p) => gravarCores(p, "desfazer", () => voltasDasCores[p - 1].antes),
+  voltarCoresAoOriginal: (p) => gravarCores(p, "original", () => voltasDasCores[p - 1].original),
   lerMacros: () => (lendoMacros ??= lerMacros().finally(() => { lendoMacros = null; })),
   gravarMacro: (i, macro, ciente) => gravarMacro(i, "gravar", doConteudo(macro), ciente),
   gravarMacroDeNovo: (i) => gravarMacro(i, "deNovo", pendencia?.nova),
@@ -655,6 +715,6 @@ export const fonteSimulada: Fonte = {
   async reler() {
     const base = atual;
     publicar({ ...base, lendo: true });
-    setTimeout(() => publicar({ ...base, teclas: null, macros: null, lendo: false, lidoEm: base.lidoEm && Date.now() }), 700);
+    setTimeout(() => publicar({ ...base, teclas: null, cores: null, macros: null, lendo: false, lidoEm: base.lidoEm && Date.now() }), 700);
   },
 };

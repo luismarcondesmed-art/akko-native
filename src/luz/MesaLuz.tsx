@@ -3,9 +3,11 @@ import { Grupo, type Item } from "../Grupo";
 import { NOME_ALVO } from "../gravacao";
 import { CORES, textoCor } from "../teclado/textos";
 import type { AlvoLuz, CorPedida, Efeito, Luz } from "../teclado/tipos";
+import { AjustesDasCores } from "./AjustesDasCores";
 import { Deslizante } from "./Deslizante";
 import { OutraCor } from "./OutraCor";
 import { ALVOS, desligada, mesmaCor } from "./mudanca";
+import { POR_TECLA, type ControleCores } from "./useControleCores";
 import type { ControleLuz } from "./useControleLuz";
 
 /** Marca mel: a pessoa mudou isto. */
@@ -30,7 +32,7 @@ const ITENS_COR: Item<CorPedida>[] = [
 ];
 const TRILHO_ARCO = "linear-gradient(90deg, #1b1b1b, #a33, #ca2 35%, #3c5 55%, #2bd 75%, #64f)";
 
-function Ajustes({ controle: k, luz: l, efeito: e }: { controle: ControleLuz; luz: Luz; efeito: Efeito | undefined }) {
+function Ajustes({ controle: k, cores, luz: l, efeito: e }: { controle: ControleLuz; cores: ControleCores; luz: Luz; efeito: Efeito | undefined }) {
   if (desligada(l)) return <p>Escolha um efeito para acender a luz lateral.</p>;
   if (!e) return <p>O app não conhece o efeito que está no teclado (código {l.modo}). Escolha outro para poder ajustar.</p>;
   const o = k.original && !desligada(k.original) ? k.original : null;
@@ -45,6 +47,13 @@ function Ajustes({ controle: k, luz: l, efeito: e }: { controle: ControleLuz; lu
     aoCancelar: k.descartar,
     marca: o && o[campo] !== null && l[campo] !== null && o[campo] !== l[campo] ? <Era>{o[campo]}</Era> : null,
   });
+  const brilho = (
+    <Deslizante
+      nome="Brilho" valor={l.brilho} max={k.catalogo!.brilhoMax}
+      trilho={hex ? `linear-gradient(90deg, #1b1b1b, ${hex})` : TRILHO_ARCO} {...ajustar("brilho")}
+    />
+  );
+  if (k.alvo === "principal" && e.modo === POR_TECLA) return <AjustesDasCores luz={l} efeito={e} controle={k} cores={cores} brilho={brilho} />;
   return (
     <>
       {!e.escolhivel ? <Vazio nome="Cor">O app ainda não ajusta a cor deste efeito.</Vazio>
@@ -71,10 +80,7 @@ function Ajustes({ controle: k, luz: l, efeito: e }: { controle: ControleLuz; lu
             </div>
           </Linha>
         )}
-      <Deslizante
-        nome="Brilho" valor={l.brilho} max={k.catalogo!.brilhoMax}
-        trilho={hex ? `linear-gradient(90deg, #1b1b1b, ${hex})` : TRILHO_ARCO} {...ajustar("brilho")}
-      />
+      {brilho}
       {e.velocidade
         ? <Deslizante nome="Velocidade" valor={l.velocidade} max={l.velocidadeMax} {...ajustar("velocidade")} />
         : <Vazio nome="Velocidade">{e.escolhivel ? "Este efeito não se move." : "O app ainda não ajusta a velocidade deste efeito."}</Vazio>}
@@ -93,7 +99,7 @@ function Ajustes({ controle: k, luz: l, efeito: e }: { controle: ControleLuz; lu
 }
 
 /** Módulo Luz: luz das teclas (F07) e luz lateral (F08). */
-export function MesaLuz({ controle: k, falha }: { controle: ControleLuz; falha?: string }) {
+export function MesaLuz({ controle: k, cores, falha }: { controle: ControleLuz; cores: ControleCores; falha?: string }) {
   const { luz: l, catalogo: c, original: o } = k;
   const alvos = ALVOS.map((a): Item<AlvoLuz> => ({ id: a, valor: a, nome: NOME_ALVO[a] }));
   // Os que dependem de função própria só aparecem se já estiverem no teclado.
@@ -118,7 +124,7 @@ export function MesaLuz({ controle: k, falha }: { controle: ControleLuz; falha?:
       </section>
       {l && c && (
         <section className="ajustes" aria-label={efeito ? `Ajustes do efeito ${efeito.nome}` : "Ajustes"}>
-          <Ajustes key={k.alvo} controle={k} luz={l} efeito={efeito} />
+          <Ajustes key={k.alvo} controle={k} cores={cores} luz={l} efeito={efeito} />
         </section>
       )}
     </div>

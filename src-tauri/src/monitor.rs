@@ -8,6 +8,7 @@ use crate::canal::{Dispositivo, Erro};
 use crate::originais::{ARQUIVO, Originais};
 use crate::protocolo::leitura::{self, Identificacao, Luz, Opcoes, Perfil, Sono};
 use crate::protocolo::luz::{self, AlvoLuz, Bytes};
+use crate::protocolo::cores::Cores;
 use crate::protocolo::macros::MacroCrua;
 use crate::protocolo::quadro::Quadro;
 use crate::protocolo::sono::{self, Tempos};
@@ -16,6 +17,7 @@ use crate::protocolo::receptor::StatusReceptor;
 use crate::relogio::{Relogio, RelogioReal, agora_em_ms};
 use crate::transporte::{Cabo, Interromper, Receptor, Transporte};
 use copia::{CopiaEmCurso, Finalidade, Progresso, RespostaDaCopia};
+use cores::CoresLidas;
 use gravacao::{Alvo, EstadoDaGravacao, Gravacoes, Operacao, Resposta};
 use macros::{AndamentoDaLeitura, BuscaDeMacros, LeituraDasMacros, Lidas, MacrosLidas, Parciais, ProgressoDaMacro};
 use portas::PortasInstaveis;
@@ -32,6 +34,7 @@ use std::time::{Duration, Instant};
 
 mod ajustes;
 pub mod copia;
+pub mod cores;
 pub mod gravacao;
 pub mod macros;
 pub mod portas;
@@ -166,6 +169,8 @@ pub struct Estado {
     pub copia: Option<Progresso>,
     /// Só depois de `ler_teclas`.
     pub teclas: Option<TeclasLidas>,
+    /// Só depois de `ler_cores`.
+    pub cores: Option<CoresLidas>,
     /// Só depois de `ler_macros`.
     pub macros: Option<MacrosLidas>,
     /// Durante `ler_macros`. Volta a zero se a leitura recomeça.
@@ -193,6 +198,7 @@ impl Default for Estado {
             gravacao: EstadoDaGravacao::default(),
             copia: None,
             teclas: None,
+            cores: None,
             macros: None,
             leitura_das_macros: None,
         }
@@ -208,6 +214,8 @@ struct Painel {
     completar_em: Option<Duration>,
     /// Perfil, de 0 a 3, e as suas teclas.
     teclas: Option<(u8, Matriz)>,
+    /// Padrão, de 0 a 4, e as cores dele.
+    cores: Option<(u8, Cores)>,
     macros: Option<Lidas>,
     /// O que a leitura em curso já trouxe. Some junto com o painel.
     macros_parciais: Option<Parciais>,
@@ -407,8 +415,11 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
                 let (sem_fio, com_fio): (Vec<_>, Vec<_>) = conhecidos.into_iter().partition(|d| d.sem_fio);
                 sincronizar(&mut self.cabos, com_fio);
                 // Sair sem erro numa troca nossa é a pessoa tirando o receptor: não é queda.
-                sincronizar(&mut self.receptores, sem_fio);
                 let agora = self.relogio.agora();
+                if self.tirado_da_porta_direta(&sem_fio, agora) {
+                    self.queda = None;
+                }
+                sincronizar(&mut self.receptores, sem_fio);
                 if !self.receptores.is_empty() {
                     self.receptor_ausente_desde = None;
                 } else if agora - *self.receptor_ausente_desde.get_or_insert(agora) >= AUSENCIA_PARA_ESQUECER {
@@ -557,6 +568,11 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
     /// Verdadeiro se uma leitura foi abandonada no meio.
     fn atender_receptor(&mut self, i: usize, interromper: &Interromper) -> bool {
         let porta = self.porta_do_receptor(i);
+        // Direto no computador, o que se viu foi o receptor travar, e não a porta ser ruim:
+        // a marca só vale enquanto ele não for ligado de novo nem o app reaberto.
+        if porta.em_hub == Some(false) && self.queda.as_ref().is_none_or(|q| q.porta.id != porta.id) {
+            self.portas.por_a_prova(&porta.id);
+        }
         if self.portas.parada(&porta.id) {
             self.parar_na_porta(i, porta.em_hub);
             return false;
@@ -573,6 +589,14 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
                 false
             }
         }
+    }
+
+    /// Parado, o app não envia nada: passada a queda, se o receptor sai, foi a pessoa.
+    fn tirado_da_porta_direta(&self, presentes: &[Dispositivo], agora: Duration) -> bool {
+        self.queda.as_ref().is_some_and(|q| agora >= q.livre_em)
+            && self.receptores.iter().any(|r| {
+                matches!(r.situacao, Situacao::PortaInstavel { em_hub: Some(false) }) && !presentes.contains(&r.dispositivo)
+            })
     }
 
     fn porta_do_receptor(&mut self, i: usize) -> Porta {
@@ -795,6 +819,7 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
         let lido = self.painel_em_uso().map(|p| &p.configuracao);
         e.gravacao = self.gravacoes.estado(&e.conexao, self.lendo, lido);
         e.teclas = self.teclas_para_a_tela();
+        e.cores = self.cores_para_a_tela();
         e.macros = self.macros_para_a_tela();
         e.leitura_das_macros = self.andamento_das_macros();
         e.copia = self.copia.as_ref().map(CopiaEmCurso::progresso);
@@ -846,7 +871,7 @@ fn ler_teclado(t: &mut dyn Transporte) -> Result<Leitura, Erro> {
     let mut configuracao = Configuracao::default();
     ler_itens(t, &mut configuracao)?;
     let lido_em = agora_em_ms();
-    Ok(Leitura::Painel(Box::new(Painel { identificacao, configuracao, lido_em, repeticoes: 0, completar_em: None, teclas: None, macros: None, macros_parciais: None })))
+    Ok(Leitura::Painel(Box::new(Painel { identificacao, configuracao, lido_em, repeticoes: 0, completar_em: None, teclas: None, cores: None, macros: None, macros_parciais: None })))
 }
 
 /// Lê tudo ou, se já houve uma leitura, só os itens que falharam nela. Um item
@@ -917,6 +942,8 @@ pub enum Pedido {
     Gravar { alvo: Alvo, operacao: Operacao, responder: Resposta },
     /// Perfil de 1 a 4.
     LerTeclas(u8, RespostaDasTeclas),
+    /// Padrão de 1 a 5.
+    LerCores(u8, RespostaDasTeclas),
     LerMacros(RespostaDasTeclas),
     /// Índice, de 0 a 15, e nome. Não acessa o teclado.
     NomearMacro(u8, String, RespostaDasTeclas),
@@ -951,6 +978,11 @@ impl Controle {
     /// Só enfileira. `perfil` vai de 1 a 4.
     pub fn ler_teclas(&self, perfil: u8, responder: RespostaDasTeclas) {
         let _ = self.pedidos.send(Pedido::LerTeclas(perfil, responder));
+    }
+
+    /// Só enfileira. `padrao` vai de 1 a 5.
+    pub fn ler_cores(&self, padrao: u8, responder: RespostaDasTeclas) {
+        let _ = self.pedidos.send(Pedido::LerCores(padrao, responder));
     }
 
     /// Só enfileira.
@@ -1030,6 +1062,7 @@ fn laco<B: Barramento, P: FnMut(&Estado)>(mut m: Monitor<B, P>, rx: Receiver<Ped
                 Pedido::Reler => reler = true,
                 Pedido::Gravar { alvo, operacao, responder } => m.pedir(alvo, operacao, responder),
                 Pedido::LerTeclas(perfil, responder) => m.ler_teclas(perfil, responder),
+                Pedido::LerCores(padrao, responder) => m.ler_cores(padrao, responder),
                 Pedido::LerMacros(responder) => m.ler_macros(responder),
                 Pedido::NomearMacro(indice, nome, responder) => responder(m.nomear_macro(indice, &nome)),
                 Pedido::LerTudo(para, responder) => m.pedir_copia(para, responder),
@@ -1070,6 +1103,8 @@ mod testes_teclas;
 mod testes_sono;
 #[cfg(test)]
 mod testes_debounce;
+#[cfg(test)]
+mod testes_cores;
 #[cfg(test)]
 mod testes_macros;
 #[cfg(test)]

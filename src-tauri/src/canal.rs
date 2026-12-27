@@ -1,6 +1,7 @@
 //! Acesso ao canal de configuração do teclado (feature reports).
 use crate::originais::macros::MacroSalva;
 use crate::permitidos::Guarda;
+use crate::protocolo::cores::Cores;
 use crate::protocolo::macros::MacroCrua;
 use crate::protocolo::quadro::{Quadro, TAMANHO};
 use hidapi::{HidApi, HidDevice};
@@ -78,7 +79,12 @@ pub trait Canal {
     fn preparar_macro(&self, _indice: u8, _m: &MacroCrua, _salva: Option<&MacroSalva>) -> bool {
         false
     }
-    fn abandonar_macro(&self) {}
+    /// O mesmo para as cores de um padrão, de 0 a 4. Pelo receptor, só os comandos dele
+    /// passam entre as páginas.
+    fn preparar_cores(&self, _padrao: u8, _cores: &Cores) -> bool {
+        false
+    }
+    fn abandonar_paginas(&self) {}
     /// Avisos que o teclado mandou por conta própria desde a última chamada.
     fn eventos(&self) -> Vec<Evento> {
         vec![]
@@ -123,8 +129,12 @@ impl Canal for CanalHid {
         self.guarda.borrow_mut().preparar_macro(indice, m, salva)
     }
 
-    fn abandonar_macro(&self) {
-        self.guarda.borrow_mut().abandonar_macro();
+    fn preparar_cores(&self, padrao: u8, cores: &Cores) -> bool {
+        self.guarda.borrow_mut().preparar_cores(padrao, cores)
+    }
+
+    fn abandonar_paginas(&self) {
+        self.guarda.borrow_mut().abandonar_paginas();
     }
 
     fn eventos(&self) -> Vec<Evento> {

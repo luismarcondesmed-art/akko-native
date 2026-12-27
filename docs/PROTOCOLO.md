@@ -151,6 +151,8 @@ O site manda o mesmo `F7`, com as mesmas pausas de 10 ms. **Com o mesmo receptor
 
 **O que derruba é o envio, não a leitura** [R, 2026-12-25, receptor no hub do monitor]: ler o feature report, 25 vezes seguidas, não derrubou. Cada envio (`F7`, `8F`) dá erro 31 ao acaso, na maioria das vezes, após ~117 ms, e o receptor cai por ~1 s, levando junto a digitação. Pausas de 10 ms a 3 s e leituras antes do envio não evitam. O mesmo hub atende um controle de Xbox, também full speed; não se testou sem ele. Repetir: `cargo run --example conversa_receptor -- 15 s w10 g w300`.
 
+**O receptor também trava direto no computador** [R, 2026-12-27, porta 8 do computador, sem cabo, IOT Manager parado]: 18 de 18 tentativas (16 envios, 2 leituras) deram erro 31 em 4 a 6 ms, sem o receptor sair do USB (ligado desde a véspera; o computador dormiu e acordou nesse meio). Antes, no mesmo dia e na mesma porta, tudo funcionou. A causa não é conhecida; não se testou se religar o receptor resolve. Por isso, numa porta direta, o app para como no hub, mas volta a tentar quando o receptor é ligado de novo ou o app é reaberto.
+
 **Diferença em relação ao site**: antes de enviar um pedido, se `[0] == 1` o app busca (`FC`) e descarta a resposta atrasada, para não confundi-la com a do novo pedido [I].
 
 ### 3.3 Bluetooth [S]
@@ -422,6 +424,8 @@ RGB por índice da matriz: 128 × 3 = 384 bytes; o site envia 378.
 - Ler: `8C, padrão 0–4, FF, página 0–5`.
 - Gravar: `0C, padrão, FF, página 0–6, 56 (42 na última), última?, 0, ck` + 56 bytes.
 - Exibir: luz no modo 13 com o mesmo padrão. **Nunca use padrão > 4** (estouro de memória em [G]).
+- Conferido no aparelho em 2026-12-27, pelo receptor: as 7 páginas saem em 1,3 s, sem espera além da do rádio, e a releitura já traz as cores novas. Ler um padrão leva de 2,5 a 5,6 s. Pelo cabo, só no simulador.
+- Neste teclado os cinco padrões vêm todos em zero: tudo apagado.
 - Animação: `12` → esperar 300 ms + 500 ms; por quadro e página 0–6: `12, quadro, página, 1, total, atraso lo, atraso hi, ck` + 56 bytes, 5 ms entre envios. Limite de quadros não encontrado.
 
 ## 10. Música e tela

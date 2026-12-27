@@ -123,6 +123,66 @@ fn em_outra_porta_tenta_na_hora() {
     assert_eq!((c.atual().conexao, r.enviados().len()), (NO_HUB, 0));
 }
 
+/// Travado: recusa todo envio, mas não sai do USB.
+fn travado_na_porta_direta() -> (Cena, Simulado) {
+    let mut c = cena();
+    let r = ruim();
+    c.plugar("direta", &r);
+    c.ciclos(6);
+    assert_eq!(c.atual().conexao, Conexao::PortaInstavel { em_hub: Some(false) });
+    boa(&r);
+    r.limpar();
+    c.ciclos(60);
+    assert_eq!(r.enviados(), Vec::<u8>::new(), "parado, não insiste");
+    (c, r)
+}
+
+#[test]
+fn ligar_de_novo_na_mesma_porta_direta_tenta_na_hora() {
+    let (mut c, r) = travado_na_porta_direta();
+    c.barramento.desplugar("direta");
+    c.ciclos(1);
+    assert_eq!(c.atual().conexao, Conexao::SemDispositivo);
+    c.plugar("direta", &r);
+    c.ciclos(1);
+    assert_eq!(c.atual().conexao, Conexao::Receptor);
+}
+
+#[test]
+fn reabrir_o_app_tenta_uma_vez_a_porta_direta() {
+    let (mut c, r) = travado_na_porta_direta();
+    r.ajustar(|e| e.envios_ate_desconectar = Some(0));
+    reabrir(&mut c);
+    c.ciclos(600);
+    assert_eq!(c.atual().conexao, Conexao::PortaInstavel { em_hub: Some(false) });
+    assert!(r.enviados().len() <= 1, "uma tentativa só");
+    boa(&r);
+    reabrir(&mut c);
+    c.ciclos(1);
+    assert_eq!(c.atual().conexao, Conexao::Receptor);
+}
+
+/// A queda que o próprio app causa não é a pessoa tirando o receptor.
+#[test]
+fn cair_e_voltar_na_porta_direta_nao_recomeca() {
+    let mut c = cena();
+    let r = Simulado::receptor();
+    c.plugar("direta", &r);
+    let mut quedas = 0;
+    for _ in 0..600 {
+        r.ajustar(|e| e.envios_ate_desconectar = Some(0));
+        let antes = c.monitor.queda.as_ref().map(|q| (q.seguidas, q.livre_em));
+        c.ciclos(1);
+        if c.monitor.queda.as_ref().map(|q| (q.seguidas, q.livre_em)) != antes {
+            quedas += 1;
+            c.barramento.desplugar("direta");
+            c.ciclos(1);
+            c.plugar("direta", &r);
+        }
+    }
+    assert_eq!(quedas, 2);
+}
+
 #[test]
 fn quedas_em_portas_diferentes_nao_se_somam() {
     let mut c = cena();

@@ -72,6 +72,16 @@ export function mensagem(e: Estado): Mensagem {
         ],
       };
     case "portaInstavel":
+      if (c.emHub === false)
+        return {
+          titulo: "O teclado digita, mas o app não consegue configurá-lo",
+          frase: "O receptor parou de responder ao app",
+          ajuda: [
+            { titulo: "Tire o receptor e ligue de novo", frase: "Pode ser na mesma porta. O app reconhece sozinho." },
+            { titulo: "Se continuar", frase: "Use outra porta do computador, ou ligue o cabo: por ele tudo funciona." },
+          ],
+          nota: "O app parou de tentar para não cortar a sua digitação.",
+        };
       return {
         titulo: "O teclado digita, mas o app não consegue configurá-lo",
         frase: c.emHub ? "O receptor está em um hub USB que corta a conexão" : "O receptor se desconecta desta porta USB",

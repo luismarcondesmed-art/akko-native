@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 pub type Bytes = [u8; 7];
 
 const MODO_NEON: u8 = 3;
-const MODO_CORES_POR_TECLA: u8 = 13;
+pub const MODO_CORES_POR_TECLA: u8 = 13;
 const MODO_COR_DA_TELA: u8 = 21;
 const ARCO_IRIS: u8 = 7;
 const COR_FIXA: u8 = 8;
@@ -19,6 +19,8 @@ const BRANCO: [u8; 3] = [0xFA, 0xFF, 0xFA];
 const LATERAL_DESLIGADA: u8 = 0;
 /// Único quadro que o site usa para desligar a lateral.
 const APAGADA: Bytes = [LATERAL_DESLIGADA, 0, 0, COR_FIXA, BRANCO[0], BRANCO[1], BRANCO[2]];
+/// A cor que o site manda com as cores por tecla, onde ela não é usada.
+const COR_DO_PADRAO: [u8; 3] = [0, 0xC8, 0xC8];
 /// Como a lateral acende quando o app não sabe como ela estava.
 const ACESA_PADRAO: Bytes = [1, 1, 4, ARCO_IRIS, BRANCO[0], BRANCO[1], BRANCO[2]];
 
@@ -79,9 +81,9 @@ impl AlvoLuz {
         }
     }
 
-    /// Falso para os efeitos que dependem de funções próprias (F19, F21 e F22).
+    /// Falso para os efeitos que dependem de funções próprias (F21 e F22).
     fn escolhivel(self, modo: u8) -> bool {
-        self == Self::Lateral || ![MODO_CORES_POR_TECLA, MODO_COR_DA_TELA, MODO_MUSICA].contains(&modo)
+        self == Self::Lateral || ![MODO_COR_DA_TELA, MODO_MUSICA].contains(&modo)
     }
 
     fn desligada(self, modo: u8) -> bool {
@@ -266,6 +268,10 @@ pub fn aplicar(alvo: AlvoLuz, atual: &Bytes, m: &MudancaLuz, memoria: &mut Memor
             }
         }
         None if !trocou => {}
+        None if modo == MODO_CORES_POR_TECLA => {
+            codigo = 0;
+            n[4..].copy_from_slice(&COR_DO_PADRAO);
+        }
         // Um código de cor desconhecido segue como lido e é recusado adiante.
         None if tinha_cor => codigo = cor_de(alvo, &base).map_or(codigo, |(c, _)| c),
         None => {

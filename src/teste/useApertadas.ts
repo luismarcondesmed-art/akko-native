@@ -1,6 +1,9 @@
 import { useEffect, useReducer, useRef } from "react";
 import { combinacoes, origens, valoresDoSinal, type Leitura } from "./sinais";
-import { JUNTO, MODIFICADORES, idDe, type Toque } from "./toques";
+import { DO_SISTEMA, JUNTO, MODIFICADORES, idDe, type Toque } from "./toques";
+
+/** Estas o Windows pode consumir, e a subida nem sempre chega. */
+const SEM_SUBIDA = 700;
 
 interface Apertadas {
   embaixo: Toque[];
@@ -41,7 +44,11 @@ export function useApertadas(leitura: Leitura) {
   });
 
   useEffect(() => {
-    let piscada: ReturnType<typeof setTimeout> | undefined;
+    const prazos = new Map<string, ReturnType<typeof setTimeout>>();
+    const soltarEm = (id: string, ms: number) => {
+      clearTimeout(prazos.get(id));
+      prazos.set(id, setTimeout(() => agir({ tipo: "solta", ids: [id] }), ms));
+    };
     const apertar = (e: KeyboardEvent, id: string) => {
       const valores = valoresDoSinal(e.code, e.key);
       agir({ tipo: "aperta", leitura: atual.current, toque: { id, valores, origens: origens(valores, atual.current), em: e.timeStamp } });
@@ -59,6 +66,7 @@ export function useApertadas(leitura: Leitura) {
       const id = idDe(e);
       if (id === "AltRight" && e.key === "AltGraph") agir({ tipo: "altGr", em: e.timeStamp });
       if (!e.repeat) apertar(e, id);
+      if (DO_SISTEMA.test(id)) soltarEm(id, SEM_SUBIDA);
     };
     const sobe = (e: KeyboardEvent) => {
       const id = idDe(e);
@@ -66,8 +74,7 @@ export function useApertadas(leitura: Leitura) {
       // Do Print Screen, o Windows costuma entregar só a subida.
       if (id === "PrintScreen") {
         apertar(e, id);
-        clearTimeout(piscada);
-        piscada = setTimeout(() => agir({ tipo: "solta", ids: [id] }), 250);
+        soltarEm(id, 250);
       } else agir({ tipo: "solta", ids: [id] });
     };
     const sair = () => agir({ tipo: "soltaTudo" });
@@ -76,7 +83,7 @@ export function useApertadas(leitura: Leitura) {
     window.addEventListener("keyup", sobe, true);
     window.addEventListener("blur", sair);
     return () => {
-      clearTimeout(piscada);
+      prazos.forEach((p) => clearTimeout(p));
       window.removeEventListener("keydown", desce, true);
       window.removeEventListener("keyup", sobe, true);
       window.removeEventListener("blur", sair);

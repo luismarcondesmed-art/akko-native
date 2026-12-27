@@ -99,5 +99,12 @@ function misturar(luz: Luz, [matiz, forca]: Ponto, chao: Rgb): string {
 
 export const corDaTecla = (luz: Luz | null, s: number, x: number, y: number) =>
   acesa(luz) ? misturar(luz, dasTeclas(luz.modo, luz.opcao?.codigo ?? 0, ritmo(luz, s), x, y), PLACA) : css(PLACA);
+/** Cores por tecla: preto é tecla apagada, e o brilho do efeito vale para todas. */
+export function corPintada(luz: Luz, hex: string): string {
+  const cor = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const forte = Math.max(...cor, 1);
+  const a = (forte / 255) * (luz.brilho ? 0.25 + (0.75 * luz.brilho) / 4 : 0);
+  return css(PLACA.map((v, i) => v + ((cor[i] * 255) / forte - v) * a) as Rgb);
+}
 export const corDaBarra = (luz: Luz | null, s: number, y: number) =>
   acesa(luz) ? misturar(luz, daLateral(luz.modo, ritmo(luz, s), y), BARRA) : css(BARRA);

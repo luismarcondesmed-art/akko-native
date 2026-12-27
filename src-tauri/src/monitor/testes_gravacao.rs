@@ -26,8 +26,8 @@ impl Drop for Mesa {
 }
 
 /// As macros são liberadas por índice, em testes_macros.rs.
-pub(super) const LIBERADAS_NOS_TESTES: [Alvo; 6] =
-    [Alvo::Principal, Alvo::Lateral, Alvo::Perfil, Alvo::Tecla, Alvo::Sono, Alvo::Debounce];
+pub(super) const LIBERADAS_NOS_TESTES: [Alvo; 7] =
+    [Alvo::Principal, Alvo::Lateral, Alvo::Perfil, Alvo::Tecla, Alvo::Sono, Alvo::Debounce, Alvo::Cores];
 
 pub(super) fn mesa() -> Mesa {
     let mut c = cena();
@@ -90,7 +90,7 @@ const NA_GRAVACAO: usize = 2;
 
 #[test]
 fn so_grava_o_que_foi_liberado() {
-    assert_eq!(LIBERADAS, [Alvo::Principal, Alvo::Lateral, Alvo::Perfil, Alvo::Tecla, Alvo::Sono, Alvo::Debounce], "só depois do teste no aparelho");
+    assert_eq!(LIBERADAS, [Alvo::Principal, Alvo::Lateral, Alvo::Perfil, Alvo::Tecla, Alvo::Sono, Alvo::Debounce, Alvo::Cores], "só depois do teste no aparelho");
     let mut m = mesa();
     m.c.monitor.gravacoes.liberadas.clear();
     m.c.ciclos(1);
@@ -561,9 +561,9 @@ fn formato_que_a_tela_recebe() {
         estado["gravacao"],
         serde_json::json!({
             "bloqueio": null,
-            "bloqueioPorAlvo": {"principal": null, "lateral": null, "perfil": null, "tecla": null, "sono": null, "debounce": null, "macro": "naoLiberada"},
-            "porConexao": {"cabo": ["principal", "lateral", "perfil", "tecla", "sono", "debounce"], "receptor": ["principal", "lateral", "perfil", "tecla", "sono", "debounce"]},
-            "liberadas": ["principal", "lateral", "perfil", "tecla", "sono", "debounce"], "combinacoesLiberadas": true,
+            "bloqueioPorAlvo": {"principal": null, "lateral": null, "perfil": null, "tecla": null, "sono": null, "debounce": null, "cores": null, "macro": "naoLiberada"},
+            "porConexao": {"cabo": ["principal", "lateral", "perfil", "tecla", "sono", "debounce", "cores"], "receptor": ["principal", "lateral", "perfil", "tecla", "sono", "debounce", "cores"]},
+            "liberadas": ["principal", "lateral", "perfil", "tecla", "sono", "debounce", "cores"], "combinacoesLiberadas": true,
             "macrosLiberadas": [], "limparLiberado": false, "tiposDeMacroLiberados": [],
             "emAndamento": [], "podeDesfazer": [], "original": {"principal": null, "lateral": null, "sono": null, "debounce": null}
         })

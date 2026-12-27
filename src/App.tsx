@@ -7,9 +7,12 @@ import { MesaCopias } from "./copias/MesaCopias";
 import { textoAndamento } from "./copias/textos";
 import { useCopias } from "./copias/useCopias";
 import { COMPARANDO, DEMORANDO, DEMORANDO_PELO_RECEPTOR, GRAVANDO, TROCANDO, motivoSoLeitura, type Nota } from "./gravacao";
+import { LegendasFn, MesaFn } from "./fn/AtalhosFn";
 import { MesaLuz } from "./luz/MesaLuz";
+import { PinturaTeclas } from "./luz/PinturaTeclas";
 import { Voltas } from "./luz/Voltas";
 import { CAMPO } from "./luz/mudanca";
+import { POR_TECLA, useControleCores } from "./luz/useControleCores";
 import { useControleLuz } from "./luz/useControleLuz";
 import { AcoesDaMacro, MesaMacros } from "./macros/MesaMacros";
 import { nomeMacro } from "./macros/textos";
@@ -61,6 +64,10 @@ export default function App() {
   const [nota, setNota] = useState<Nota | null>(null);
   const trocandoPerfil = useRef(false);
   const luz = useControleLuz(estado, catalogo, fonte, setNota, trocandoPerfil);
+  const cores = useControleCores(estado, estado.configuracao?.luzPrincipal ?? null, fonte, setNota, trocandoPerfil);
+  /** Os atalhos da tecla Fn, também no lugar do resumo. */
+  const [vendoFn, setVendoFn] = useState(false);
+  const botaoFn = useRef<HTMLButtonElement>(null);
   /** As cópias ocupam a mesa do módulo Teclado, com ou sem teclado ligado. */
   const [vendoCopias, setVendoCopias] = useState(false);
   const botaoCopias = useRef<HTMLButtonElement>(null);
@@ -69,6 +76,20 @@ export default function App() {
   const busca = useRef<HTMLInputElement>(null);
   const sono = useControleSono(estado, fonte, setNota, trocandoPerfil);
   const resposta = useControleResposta(estado, fonte, setNota, trocandoPerfil);
+  /** Na Luz, o mesmo entre as cores das teclas e o resto. */
+  const ultimaLuz = useRef<"luz" | "cores">("luz");
+  useEffect(() => {
+    if (cores.ocupada) ultimaLuz.current = "cores";
+  }, [cores.ocupada]);
+  useEffect(() => {
+    if (luz.algumaOcupada) ultimaLuz.current = "luz";
+  }, [luz.algumaOcupada]);
+  const nasCores = luz.alvo === "principal" && luz.luz?.modo === POR_TECLA && cores.padrao !== null;
+  const desfazerLuz = () => {
+    const dasCores = nasCores && cores.podeDesfazer && (cores.temPassos || ultimaLuz.current === "cores" || !luz.podeDesfazer);
+    if (dasCores) cores.desfazer();
+    else luz.desfazer();
+  };
   /** O ajuste do módulo Teclado gravado por último é o que Ctrl+Z desfaz. */
   const ultimoAjuste = useRef<"sono" | "resposta">("sono");
   useEffect(() => {
@@ -102,7 +123,7 @@ export default function App() {
     estado, fonte, modulo === "macros", setNota, trocandoPerfil, copias, leitura,
     modulo === "teclas" && teclas.grupo === "macros" && teclas.comMacros,
   );
-  const gravando = luz.algumaOcupada || teclas.ocupada || sono.ocupada || resposta.ocupada || macros.ocupada;
+  const gravando = luz.algumaOcupada || cores.ocupada || teclas.ocupada || sono.ocupada || resposta.ocupada || macros.ocupada;
   const perfil = useTrocaDePerfil(atual, fonte, gravando, setNota);
   useEffect(() => {
     trocandoPerfil.current = perfil.trocando;
@@ -132,16 +153,22 @@ export default function App() {
   /** As teclas do desenho só se escolhem quando dá para saber o que fazem. */
   const escolhendo = nasTeclas && !teclas.soLeitura && !teclas.falhaAoLer && teclas.perfil !== null;
   const lendoTeclas = useDepoisDe(300, escolhendo && teclas.lendo);
-  const resumoLivre = noResumo && !vendoCopias;
+  const naFn = noResumo && c !== null && vendoFn && !vendoCopias;
+  const resumoLivre = noResumo && !vendoCopias && !naFn;
   const nasCopias = vendoCopias && !falhaDoApp;
   /** Com uma cópia aberta, o desenho é o dela. */
   const guardada = nasCopias ? copias.aberta?.valores ?? null : null;
+  /** A luz que o desenho mostra, e as cores dela se for a das cores por tecla. */
+  const noDesenho = guardada ? guardada.luzPrincipal : nasTeclas || nasMacros || naFn ? null : c && luz.desenho.principal;
+  const pintadas = !guardada && noDesenho?.modo === POR_TECLA && noDesenho.opcao?.codigo === (cores.padrao ?? 0) - 1 ? cores.valores : null;
   const podeMudar = (a: AlvoLuz) => motivoSoLeitura(estado.gravacao, a) === null;
 
   const abrir = (novo: Modulo) => {
     setVendoCopias(false);
+    setVendoFn(false);
     if (novo === modulo) return;
     luz.sair();
+    if (naLuz) cores.sair();
     // Ao voltar, a pergunta e os contornos que surgiram com outro módulo aberto estão lá.
     if (modulo === "teclas") teclas.sair();
     if (modulo === "macros") macros.sair();
@@ -166,6 +193,16 @@ export default function App() {
   const fecharCopias = () => {
     flushSync(() => setVendoCopias(false));
     botaoCopias.current?.focus();
+  };
+
+  const abrirFn = () => {
+    setNota(null);
+    sairDosAjustes();
+    setVendoFn(true);
+  };
+  const fecharFn = () => {
+    flushSync(() => setVendoFn(false));
+    botaoFn.current?.focus();
   };
 
   const trocarPerfil = (numero: number) => {
@@ -210,7 +247,7 @@ export default function App() {
       focarAba(novo.id);
     } else if (e.key.toLowerCase() === "z" && naLuz) {
       e.preventDefault();
-      if (!e.repeat) luz.desfazer();
+      if (!e.repeat) desfazerLuz();
     } else if (e.key.toLowerCase() === "z" && noResumo && !nasCopias) {
       e.preventDefault();
       if (!e.repeat) desfazerAjuste();
@@ -247,8 +284,10 @@ export default function App() {
   const motivo = c && !nasCopias && !aviso && !lendo && (!noResumo || !c.falhas.length) ? soLeitura : null;
   // De quem são as luzes está escrito no topo da cópia aberta.
   const daCopia = guardada && marcadas ? "As teclas contornadas estão diferentes da cópia." : null;
-  const frase = aviso?.texto ?? (nasCopias && guardada ? null : motivo ?? (lendoTeclas ? `Lendo as teclas do perfil ${teclas.perfil}` : nasMacros && !lendo ? "As macros valem para os 4 perfis." : textoRodape(estado, lendo)));
-  const rodape = falhaDoApp ? null : !aviso && recado ? recado.texto : [frase, daCopia].filter(Boolean).join(" ") || (guardada && "O desenho mostra as luzes da cópia, não as do teclado.");
+  const frase = aviso?.texto ?? (nasCopias && guardada ? null : motivo ?? (lendoTeclas ? `Lendo as teclas do perfil ${teclas.perfil}` : nasMacros && !lendo ? "As macros valem para os 4 perfis." : naFn ? "Segure Fn e aperte a tecla. Estes são os atalhos de fábrica." : textoRodape(estado, lendo)));
+  // O resultado da última gravação cede a vez à tecla recém-apertada; uma falha ou algo em curso, não.
+  const explicando = recado && (!aviso || (!aviso.falha && aviso === notaVale));
+  const rodape = falhaDoApp ? null : explicando ? recado.texto : [frase, daCopia].filter(Boolean).join(" ") || (guardada && "O desenho mostra as luzes da cópia, não as do teclado.");
 
   return (
     <div className="app">
@@ -262,8 +301,9 @@ export default function App() {
       </header>
 
       <DesenhoTeclado
-        luz={guardada ? guardada.luzPrincipal : nasTeclas || nasMacros ? null : c && luz.desenho.principal}
-        lateral={guardada ? guardada.luzLateral : nasTeclas || nasMacros ? null : c && luz.desenho.lateral}
+        luz={noDesenho}
+        cores={pintadas}
+        lateral={guardada ? guardada.luzLateral : nasTeclas || nasMacros || naFn ? null : c && luz.desenho.lateral}
         ligado={c !== null || guardada !== null}
         daCopia={guardada !== null}
         destaque={nasCopias ? undefined : m.destaque}
@@ -273,9 +313,9 @@ export default function App() {
           <TeclasApertadas embaixo={macros.captura.embaixo} mapa={leitura.mapa} />
         ) : escolhendo && !nasCopias && (
           <EscolhaTeclas valores={teclas.desenho} escolhida={teclas.escolhida} escolher={teclas.escolher} aoConfirmar={irParaBusca} />
-        )}
+        ) || (naFn ? <LegendasFn /> : naLuz && !nasCopias && nasCores && pintadas && !cores.soLeitura && <PinturaTeclas controle={cores} />)}
         // As teclas só escolhem dentro da Luz; a barra lateral leva até ela.
-        aoClicar={c && !nasCopias && !nasTeclas && !nasMacros ? (a) => (naLuz || a === "lateral") && irParaLuz(a) : undefined}
+        aoClicar={c && !nasCopias && !nasTeclas && !nasMacros && !naFn ? (a) => (naLuz || a === "lateral") && irParaLuz(a) : undefined}
       />
 
       <main>
@@ -289,11 +329,13 @@ export default function App() {
         ) : c ? (
           <div id="mesa" role="tabpanel" aria-labelledby={idDaAba(modulo)}>
             {naLuz ? (
-              <MesaLuz controle={luz} falha={c.falhas.find((f) => f.item === CAMPO[luz.alvo])?.motivo} />
+              <MesaLuz controle={luz} cores={cores} falha={c.falhas.find((f) => f.item === CAMPO[luz.alvo])?.motivo} />
             ) : nasTeclas ? (
               <MesaTeclas controle={teclas} busca={busca} copias={copias} macros={macros} />
             ) : nasMacros ? (
               <MesaMacros controle={macros} copias={copias} />
+            ) : naFn ? (
+              <MesaFn />
             ) : (
               <MesaTeclado
                 estado={estado} configuracao={c} sono={sono} resposta={resposta} irParaLuz={irParaLuz}
@@ -305,10 +347,12 @@ export default function App() {
       </main>
 
       <footer>
-        <p role="status" className={aviso?.falha ? "falha" : motivo && !recado ? "motivo" : undefined}>{rodape}</p>
+        <p role="status" className={aviso?.falha ? "falha" : motivo && !explicando ? "motivo" : undefined}>{rodape}</p>
         <div className="acoes">
           {nasCopias && <button type="button" className="botao" onClick={fecharCopias}>Fechar cópias</button>}
+          {naFn && <button type="button" className="botao" onClick={fecharFn}>Fechar atalhos</button>}
           {resumoLivre && <BotaoAtualizar atualizacao={atualizacao} />}
+          {resumoLivre && c && <button ref={botaoFn} type="button" className="texto" onClick={abrirFn}>Atalhos da tecla Fn</button>}
           {resumoLivre && !falhaDoApp && (
             <button ref={botaoCopias} type="button" className="texto" onClick={abrirCopias}>Cópias de segurança</button>
           )}
@@ -316,7 +360,7 @@ export default function App() {
             <Voltas controle={teclas} dicaOriginal={teclas.original ? `Como era antes do app: ${nomeFuncao(teclas.original)}` : undefined} />
           )}
           {nasMacros && !nasCopias && !macros.soLeitura && <AcoesDaMacro controle={macros} usar={usarMacro} />}
-          {naLuz ? <Voltas controle={luz} /> : resumoLivre && <Sobre atualizacao={atualizacao} />}
+          {naLuz ? <Voltas controle={{ ...luz, podeDesfazer: luz.podeDesfazer || (nasCores && cores.podeDesfazer), desfazer: desfazerLuz, ocupado: luz.ocupado || cores.ocupada }} /> : resumoLivre && <Sobre atualizacao={atualizacao} />}
           {!falhaDoApp && (resumoLivre || (naLuz && c.falhas.length > 0)) && (
             // aria-disabled em vez de disabled: o botão não perde o foco enquanto lê.
             <button

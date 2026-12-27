@@ -16,12 +16,14 @@ use copia::{Comparacao, Conteudo, Copia, ErroCopia, Resumo};
 use monitor::copia::Finalidade;
 use monitor::gravacao::{Alvo, AlvoComVolta, ErroGravacao, Operacao, Resultado};
 use monitor::teclas::{AcaoDeTecla, PedidoDeTecla, RespostaDasTeclas};
+use monitor::cores::{AcaoDeCores, PedidoDeCores};
 use monitor::macros::{AcaoDeMacro, PedidoDeMacro};
 use monitor::{Controle, Copias, Estado};
 use protocolo::luz::{self, AlvoLuz, Catalogo, MudancaLuz};
 use protocolo::macros::MacroCrua;
 use protocolo::sono::MudancaSono;
 use protocolo::tecla::{self, Matriz};
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewWindowBuilder};
@@ -131,6 +133,33 @@ async fn restaurar_tecla(controle: State<'_, Controle>, perfil: u8, indice: u8) 
 #[tauri::command]
 async fn voltar_tecla_ao_original(controle: State<'_, Controle>, perfil: u8, indice: u8) -> Resultado {
     pedir_tecla(controle, perfil, indice, AcaoDeTecla::VoltarAoOriginal).await
+}
+
+/// As cores chegam pelo evento de estado, antes da resposta. `padrao` vai de 1 a 5 em
+/// todos os comandos de cores.
+#[tauri::command]
+async fn ler_cores(controle: State<'_, Controle>, padrao: u8) -> Result<(), ErroGravacao> {
+    esperar(|responder| controle.ler_cores(padrao, responder)).await
+}
+
+async fn pedir_cores(controle: State<'_, Controle>, padrao: u8, acao: AcaoDeCores) -> Resultado {
+    pedir(controle, Alvo::Cores, Operacao::Cores(PedidoDeCores { padrao, acao })).await
+}
+
+/// `cores`: só as teclas que mudam, por índice, como "#0A64FF".
+#[tauri::command]
+async fn gravar_cores(controle: State<'_, Controle>, padrao: u8, cores: BTreeMap<u8, String>) -> Resultado {
+    pedir_cores(controle, padrao, AcaoDeCores::Pintar(cores)).await
+}
+
+#[tauri::command]
+async fn desfazer_cores(controle: State<'_, Controle>, padrao: u8) -> Resultado {
+    pedir_cores(controle, padrao, AcaoDeCores::Desfazer).await
+}
+
+#[tauri::command]
+async fn voltar_cores_ao_original(controle: State<'_, Controle>, padrao: u8) -> Resultado {
+    pedir_cores(controle, padrao, AcaoDeCores::VoltarAoOriginal).await
 }
 
 /// Não acessa o teclado.
@@ -350,6 +379,10 @@ pub fn run() {
             desfazer_tecla,
             restaurar_tecla,
             voltar_tecla_ao_original,
+            ler_cores,
+            gravar_cores,
+            desfazer_cores,
+            voltar_cores_ao_original,
             ler_macros,
             gravar_macro,
             gravar_macro_de_novo,
