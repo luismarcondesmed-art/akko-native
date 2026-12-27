@@ -80,7 +80,7 @@ export function mensagem(e: Estado): Mensagem {
             { titulo: "Tire o receptor e ligue de novo", frase: "Pode ser na mesma porta. O app reconhece sozinho." },
             { titulo: "Se continuar", frase: "Use outra porta do computador, ou ligue o cabo: por ele tudo funciona." },
           ],
-          nota: "O app parou de tentar para não cortar a sua digitação.",
+          nota: "Para não cortar a sua digitação, o app só tenta de novo de vez em quando.",
         };
       return {
         titulo: "O teclado digita, mas o app não consegue configurá-lo",

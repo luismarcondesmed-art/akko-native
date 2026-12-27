@@ -1,5 +1,5 @@
 //! Receptor que cai do USB quando o app fala com ele (docs/PROTOCOLO.md, 3.2).
-use super::testes::{Cena, Publicar, cena};
+use super::testes::{ATE_CONSULTAR, Cena, Publicar, cena};
 use super::*;
 use crate::simulado::Simulado;
 
@@ -226,7 +226,7 @@ fn porta_que_fica_boa_perde_a_marca() {
     c.monitor.reler();
     assert_eq!(c.atual().conexao, Conexao::Receptor);
     assert!(guardada(&c), "ainda não se sabe se ficou boa");
-    c.ciclos(2 * STATUS_BONS_PARA_ESQUECER as usize);
+    c.ciclos(ATE_CONSULTAR * STATUS_BONS_PARA_ESQUECER as usize);
     assert!(!guardada(&c));
 }
 
@@ -262,4 +262,86 @@ fn teclado_dormindo_nao_e_queda() {
     c.ciclos(60);
     assert_eq!(c.atual().conexao, Conexao::ReceptorSemTeclado { detalhe: None });
     assert!(!c.portas.exists());
+}
+
+/// Travado e ainda no USB: poucas tentativas, bem espaçadas, e volta sozinho.
+#[test]
+fn travado_na_porta_direta_volta_sozinho() {
+    let (mut c, r) = travado_na_porta_direta();
+    c.ciclos(5 * 60);
+    assert_eq!(c.atual().conexao, Conexao::Receptor);
+    assert!(!r.enviados().is_empty());
+}
+
+/// Conta as tentativas pelo que ficou anotado, já que o simulado recusa sem registrar.
+#[test]
+fn travado_para_sempre_so_recebe_mais_duas_tentativas() {
+    let (mut c, r) = travado_na_porta_direta();
+    r.ajustar(|e| e.envios_ate_desconectar = Some(0));
+    let caminho = crate::originais::testes::caminho_de_teste();
+    c.monitor.historico = Some(Historico::abrir(caminho.clone()));
+    c.ciclos(6 * 3600);
+    let texto = std::fs::read_to_string(caminho).unwrap();
+    assert_eq!(texto.matches("recusou um envio").count(), 2);
+    assert_eq!(c.atual().conexao, Conexao::PortaInstavel { em_hub: Some(false) });
+}
+
+/// Se ele sai do USB, cada tentativa corta a digitação: não há tentativa sozinha.
+#[test]
+fn o_que_cai_do_usb_nao_e_tentado_de_novo() {
+    let mut c = cena();
+    let r = ruim();
+    c.plugar("direta", &r);
+    for _ in 0..2 {
+        let antes = c.monitor.queda.as_ref().map(|q| q.seguidas);
+        while c.monitor.queda.as_ref().map(|q| q.seguidas) == antes {
+            c.ciclos(1);
+        }
+        c.barramento.desplugar("direta");
+        c.ciclos(1);
+        c.plugar("direta", &r);
+    }
+    c.ciclos(1);
+    assert_eq!(c.atual().conexao, Conexao::PortaInstavel { em_hub: Some(false) });
+    boa(&r);
+    r.limpar();
+    c.ciclos(3 * 3600);
+    assert_eq!(r.enviados(), Vec::<u8>::new());
+}
+
+#[test]
+fn ao_acordar_espera_e_tenta_na_porta_direta_mas_nao_no_hub() {
+    let (mut c, r) = travado_na_porta_direta();
+    c.monitor.acordou();
+    c.ciclos(4);
+    assert_eq!(r.enviados(), Vec::<u8>::new(), "o USB ainda se refaz");
+    c.ciclos(2);
+    assert_eq!(c.atual().conexao, Conexao::Receptor);
+
+    let (mut c, r) = marcada();
+    c.monitor.acordou();
+    c.ciclos(60);
+    assert_eq!((c.atual().conexao, r.enviados().len()), (NO_HUB, 0));
+}
+
+/// Cada consulta é um envio, e é o envio que derruba o receptor.
+#[test]
+fn com_o_painel_lido_consulta_pouco() {
+    let mut c = cena();
+    let r = Simulado::receptor();
+    c.plugar("direta", &r);
+    c.ciclos(10);
+    assert_eq!(c.atual().conexao, Conexao::Receptor);
+    r.limpar();
+    c.ciclos(600);
+    assert!((18..=21).contains(&r.enviados().len()), "{}", r.enviados().len());
+    // Dormindo por horas, também.
+    r.ajustar(|e| e.byte3 = 1);
+    c.ciclos(200);
+    r.limpar();
+    c.ciclos(600);
+    assert!((36..=41).contains(&r.enviados().len()), "{}", r.enviados().len());
+    r.ajustar(|e| e.byte3 = 0);
+    c.ciclos(17);
+    assert_eq!(c.atual().conexao, Conexao::Receptor);
 }

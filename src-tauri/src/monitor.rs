@@ -18,6 +18,7 @@ use crate::relogio::{Relogio, RelogioReal, agora_em_ms};
 use crate::transporte::{Cabo, Interromper, Receptor, Transporte};
 use copia::{CopiaEmCurso, Finalidade, Progresso, RespostaDaCopia};
 use cores::CoresLidas;
+use historico::Historico;
 use gravacao::{Alvo, EstadoDaGravacao, Gravacoes, Operacao, Resposta};
 use macros::{AndamentoDaLeitura, BuscaDeMacros, LeituraDasMacros, Lidas, MacrosLidas, Parciais, ProgressoDaMacro};
 use portas::PortasInstaveis;
@@ -36,6 +37,7 @@ mod ajustes;
 pub mod copia;
 pub mod cores;
 pub mod gravacao;
+mod historico;
 pub mod macros;
 pub mod portas;
 pub mod teclas;
@@ -46,6 +48,12 @@ const NOME_DO_MODELO: &str = "5087 V3";
 /// Intervalo entre as enumerações.
 const CICLO: Duration = Duration::from_secs(1);
 const INTERVALO_STATUS: Duration = Duration::from_secs(2);
+/// Com o painel lido. Cada consulta é um envio, e é o envio que derruba o receptor
+/// (docs/PROTOCOLO.md, 3.2). Uma gravação faz as suas próprias consultas.
+const INTERVALO_STATUS_PRONTO: Duration = Duration::from_secs(30);
+/// Com o teclado sem responder há mais de `CONSULTAS_COM_PRESSA` consultas.
+const INTERVALO_STATUS_AUSENTE: Duration = Duration::from_secs(15);
+const CONSULTAS_COM_PRESSA: u32 = 30;
 /// Confirma que o teclado no cabo ainda é o mesmo e responde, inclusive quando
 /// ele é religado rápido demais para a enumeração perceber.
 const INTERVALO_BATIMENTO: Duration = Duration::from_secs(3);
@@ -57,6 +65,14 @@ const FALHAS_SEGUIDAS_MAX: usize = 2;
 /// para: cada envio pode derrubá-lo de novo (docs/PROTOCOLO.md, 3.2).
 const ESPERA_APOS_QUEDA: Duration = Duration::from_secs(3);
 const QUEDAS_PARA_PARAR: usize = 2;
+/// Direto no computador, um receptor travado recusa os envios sem sair do USB: tentar de
+/// novo não corta a digitação. Depois da última, só religando, reabrindo o app, pedindo ou
+/// quando o computador acorda.
+const ESPERA_DO_TRAVADO: [Duration; 2] = [Duration::from_secs(5 * 60), Duration::from_secs(30 * 60)];
+/// Folga além do combinado a partir da qual o computador esteve suspenso.
+const FOLGA_DA_SUSPENSAO: Duration = Duration::from_secs(10);
+/// Ao acordar, o USB e o rádio ainda estão se refazendo.
+const SILENCIO_AO_ACORDAR: Duration = Duration::from_secs(5);
 /// Consultas de status boas em seguida para esquecer as quedas anteriores.
 const STATUS_BONS_PARA_ESQUECER: u32 = 10;
 /// Depois de cair, o receptor real volta em cerca de 1 s. Até este tempo a tela não diz
@@ -264,6 +280,8 @@ struct Conectado<T> {
     verificar_em: Duration,
     status: Option<StatusReceptor>,
     status_invalidos: usize,
+    /// Consultas seguidas sem um painel na tela.
+    consultas_sem_painel: u32,
     /// O usuário pediu nova leitura. O painel atual fica na tela até o fim dela.
     reler: bool,
 }
@@ -278,6 +296,7 @@ impl<T> Conectado<T> {
             verificar_em: Duration::ZERO,
             status: None,
             status_invalidos: 0,
+            consultas_sem_painel: 0,
             reler: false,
         }
     }
@@ -300,6 +319,10 @@ struct Queda {
     porta: Porta,
     seguidas: usize,
     livre_em: Duration,
+    /// O receptor saiu do USB desde então: a queda cortou a digitação.
+    saiu: bool,
+    /// Tentativas já feitas depois de parar.
+    tentativas: usize,
 }
 
 /// As cópias de segurança no disco.
@@ -338,6 +361,9 @@ pub struct Monitor<B: Barramento, P: FnMut(&Estado)> {
     cabos: Vec<Conectado<Cabo>>,
     receptores: Vec<Conectado<Receptor>>,
     queda: Option<Queda>,
+    /// Nada é enviado ao receptor até aqui.
+    silencio_ate: Duration,
+    historico: Option<Historico>,
     portas: PortasInstaveis,
     status_bons: u32,
     receptor_ausente_desde: Option<Duration>,
@@ -371,6 +397,8 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
             cabos: vec![],
             receptores: vec![],
             queda: None,
+            silencio_ate: Duration::ZERO,
+            historico: None,
             portas: guarda.portas,
             status_bons: 0,
             receptor_ausente_desde: None,
@@ -418,6 +446,9 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
                 let agora = self.relogio.agora();
                 if self.tirado_da_porta_direta(&sem_fio, agora) {
                     self.queda = None;
+                }
+                if let Some(q) = &mut self.queda {
+                    q.saiu |= self.receptores.iter().any(|r| !sem_fio.contains(&r.dispositivo));
                 }
                 sincronizar(&mut self.receptores, sem_fio);
                 if !self.receptores.is_empty() {
@@ -573,6 +604,13 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
         if porta.em_hub == Some(false) && self.queda.as_ref().is_none_or(|q| q.porta.id != porta.id) {
             self.portas.por_a_prova(&porta.id);
         }
+        let agora = self.relogio.agora();
+        if agora < self.silencio_ate {
+            return false;
+        }
+        if self.portas.parada(&porta.id) && porta.em_hub == Some(false) {
+            self.tentar_o_travado(&porta.id, agora);
+        }
         if self.portas.parada(&porta.id) {
             self.parar_na_porta(i, porta.em_hub);
             return false;
@@ -588,6 +626,35 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
                 self.receptor_caiu(i, &e);
                 false
             }
+        }
+    }
+
+    fn tentar_o_travado(&mut self, porta: &str, agora: Duration) {
+        if let Some(q) = self.queda.as_mut().filter(|q| q.porta.id == porta && !q.saiu)
+            && let Some(espera) = ESPERA_DO_TRAVADO.get(q.tentativas)
+            && agora >= q.livre_em + *espera
+        {
+            q.tentativas += 1;
+            self.portas.por_a_prova(porta);
+        }
+    }
+
+    /// O computador esteve suspenso. O que se sabia de um receptor direto nele não vale mais.
+    fn acordou(&mut self) {
+        self.anotar("o computador acordou da suspensão");
+        self.silencio_ate = self.relogio.agora() + SILENCIO_AO_ACORDAR;
+        if self.queda.as_ref().is_some_and(|q| q.porta.em_hub == Some(false)) {
+            self.queda = None;
+        }
+        for r in &mut self.receptores {
+            r.consultas_sem_painel = 0;
+            r.verificar_em = Duration::ZERO;
+        }
+    }
+
+    fn anotar(&self, texto: &str) {
+        if let Some(h) = &self.historico {
+            h.anotar(texto);
         }
     }
 
@@ -631,6 +698,7 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
             let tentar_em = self.relogio.agora() + NOVA_TENTATIVA_RADIO;
             return self.receptores[i].falhar(e.to_string(), tentar_em);
         }
+        self.anotar(&format!("o receptor recusou um envio ({}): {e}", porta.id));
         self.calar_receptor(i);
         self.registrar_queda(porta.clone());
         self.receptores[i].situacao = if self.portas.parada(&porta.id) {
@@ -671,10 +739,20 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
             r.verificar_em = self.relogio.agora() + INTERVALO_STATUS;
             match status {
                 Ok(s) => {
+                    let presente = !s.fora_do_radio_ou_carregando;
                     r.status = Some(s);
                     r.status_invalidos = 0;
+                    if r.pronto() && presente {
+                        r.consultas_sem_painel = 0;
+                        r.verificar_em = self.relogio.agora() + INTERVALO_STATUS_PRONTO;
+                    } else {
+                        r.consultas_sem_painel += 1;
+                        if r.consultas_sem_painel > CONSULTAS_COM_PRESSA {
+                            r.verificar_em = self.relogio.agora() + INTERVALO_STATUS_AUSENTE;
+                        }
+                    }
                     // Uma falha anterior só sai da tela quando o receptor responde.
-                    if matches!(r.situacao, Situacao::Falha { .. } | Situacao::EmSilencio) {
+                    if matches!(r.situacao, Situacao::Falha { .. } | Situacao::EmSilencio | Situacao::PortaInstavel { .. }) {
                         r.situacao = Situacao::Pendente;
                     }
                 }
@@ -725,14 +803,15 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
     }
 
     fn registrar_queda(&mut self, porta: Porta) {
-        let antes = self.queda.as_ref().filter(|q| q.porta.id == porta.id).map_or(0, |q| q.seguidas);
-        let seguidas = antes + 1;
+        let antes = self.queda.as_ref().filter(|q| q.porta.id == porta.id);
+        let seguidas = antes.map_or(0, |q| q.seguidas) + 1;
+        let (saiu, tentativas) = antes.map_or((false, 0), |q| (q.saiu, q.tentativas));
         // Já marcada: a pessoa pediu mais uma tentativa, e ela não deu certo.
         if seguidas >= QUEDAS_PARA_PARAR || self.portas.marcada(&porta.id) {
             self.portas.marcar(&porta.id);
         }
         self.status_bons = 0;
-        self.queda = Some(Queda { porta, seguidas, livre_em: self.relogio.agora() + ESPERA_APOS_QUEDA });
+        self.queda = Some(Queda { porta, seguidas, livre_em: self.relogio.agora() + ESPERA_APOS_QUEDA, saiu, tentativas });
     }
 
     fn receptor_volta_logo(&self) -> bool {
@@ -831,6 +910,9 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
         novo.revisao = self.estado.revisao;
         if novo != self.estado || novo.revisao == 0 {
             novo.revisao += 1;
+            if novo.conexao != self.estado.conexao {
+                self.anotar(&historico::descrever(&novo.conexao));
+            }
             self.estado = novo;
             (self.publicar)(&self.estado);
         }
@@ -843,6 +925,7 @@ fn preparar_releitura<T>(c: &mut Conectado<T>) {
     } else {
         c.situacao = Situacao::Pendente;
     }
+    c.consultas_sem_painel = 0;
     c.verificar_em = Duration::ZERO;
 }
 
@@ -1040,7 +1123,10 @@ fn iniciar_com<B: Barramento>(
             copias_das_macros: Box::new(move |i| copias.macros(i)),
             portas: PortasInstaveis::abrir(pasta.join(portas::ARQUIVO)),
         };
-        laco(Monitor::novo(barramento(), Rc::new(RelogioReal::novo()), p, guarda, publicar), rx);
+        let mut m = Monitor::novo(barramento(), Rc::new(RelogioReal::novo()), p, guarda, publicar);
+        m.historico = Some(Historico::abrir(pasta.join(historico::ARQUIVO)));
+        m.anotar(concat!("app aberto, versão ", env!("CARGO_PKG_VERSION")));
+        laco(m, rx);
     })?;
     Ok(Controle { pedidos, parar, thread })
 }
@@ -1049,7 +1135,12 @@ fn laco<B: Barramento, P: FnMut(&Estado)>(mut m: Monitor<B, P>, rx: Receiver<Ped
     m.passo();
     let mut proximo_passo = m.relogio.agora() + CICLO;
     loop {
-        let mut pedido = match rx.recv_timeout(m.espera(proximo_passo)) {
+        let (antes, espera) = (m.relogio.agora(), m.espera(proximo_passo));
+        let recebido = rx.recv_timeout(espera);
+        if m.relogio.agora() > antes + espera + FOLGA_DA_SUSPENSAO {
+            m.acordou();
+        }
+        let mut pedido = match recebido {
             Ok(p) => Some(p),
             Err(RecvTimeoutError::Timeout) => None,
             Err(RecvTimeoutError::Disconnected) => return,
@@ -1068,6 +1159,7 @@ fn laco<B: Barramento, P: FnMut(&Estado)>(mut m: Monitor<B, P>, rx: Receiver<Ped
                 Pedido::LerTudo(para, responder) => m.pedir_copia(para, responder),
                 Pedido::CancelarCopia => m.cancelar_copia(),
                 Pedido::Encerrar => {
+                    m.anotar("app fechado");
                     m.descartar_copia();
                     m.descartar_leitura_das_macros();
                     return m.descartar_gravacoes();

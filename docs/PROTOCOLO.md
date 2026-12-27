@@ -153,6 +153,10 @@ O site manda o mesmo `F7`, com as mesmas pausas de 10 ms. **Com o mesmo receptor
 
 **O receptor também trava direto no computador** [R, 2026-12-27, porta 8 do computador, sem cabo, IOT Manager parado]: 18 de 18 tentativas (16 envios, 2 leituras) deram erro 31 em 4 a 6 ms, sem o receptor sair do USB (ligado desde a véspera; o computador dormiu e acordou nesse meio). Antes, no mesmo dia e na mesma porta, tudo funcionou. A causa não é conhecida; não se testou se religar o receptor resolve. Por isso, numa porta direta, o app para como no hub, mas volta a tentar quando o receptor é ligado de novo ou o app é reaberto.
 
+**Uma queda em porta direta** [R, 2026-12-27, 17:31:49]: o receptor saiu do USB e voltou em cerca de 1 s, sem ninguém pedir nada ao app, 1 min depois de o computador acordar e enquanto um teste mandava um `F7` a cada 20 s. É a única do dia no registro `Kernel-PnP/Device Management` (evento 1010). Não foi o driver: são os da Microsoft (`input.inf`, `usb.inf`), a suspensão seletiva está desligada no receptor, e ele ficou em D0 nos 95 s observados. O envio é a causa provável [I].
+
+Por isso o app consulta pouco: com o painel lido, um `F7` a cada 30 s (era a cada 2 s); com o teclado dormindo há mais de 1 min, a cada 15 s. Ao acordar o computador, espera 5 s. Travado em porta direta **sem sair do USB**, tenta de novo após 5 e 30 min; se saiu do USB, não tenta sozinho. As quedas ficam em `historico-conexao.txt`, na pasta de dados do app.
+
 **Diferença em relação ao site**: antes de enviar um pedido, se `[0] == 1` o app busca (`FC`) e descarta a resposta atrasada, para não confundi-la com a do novo pedido [I].
 
 ### 3.3 Bluetooth [S]

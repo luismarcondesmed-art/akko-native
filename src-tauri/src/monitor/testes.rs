@@ -18,6 +18,9 @@ pub(super) struct Cena {
     pub monitor: Monitor<BarramentoSimulado, Publicar>,
 }
 
+/// Ciclos até a próxima consulta com o painel na tela.
+pub(super) const ATE_CONSULTAR: usize = INTERVALO_STATUS_PRONTO.as_secs() as usize + 1;
+
 pub(super) fn cena() -> Cena {
     let originais = caminho_de_teste();
     let portas = caminho_de_teste();
@@ -141,10 +144,10 @@ fn receptor_acompanha_bateria_e_teclado_desligado() {
     c.plugar("r", &r);
     c.ciclos(1);
     r.ajustar(|e| e.bateria = 79);
-    c.ciclos(3);
+    c.ciclos(ATE_CONSULTAR);
     assert_eq!(c.atual().bateria, Some(Bateria { percentual: 79, atual: true }));
     r.ajustar(|e| e.byte3 = 1);
-    c.ciclos(3);
+    c.ciclos(ATE_CONSULTAR);
     let e = c.atual();
     assert_eq!(e.conexao, Conexao::ReceptorSemTeclado { detalhe: None });
     assert_eq!(e.bateria, Some(Bateria { percentual: 79, atual: false }));
@@ -314,7 +317,7 @@ fn outro_teclado_no_cabo_nao_impede_o_receptor() {
     c.ciclos(2);
     assert_eq!(c.atual().conexao, Conexao::Receptor);
     r.ajustar(|e| e.byte3 = 1);
-    c.ciclos(3);
+    c.ciclos(ATE_CONSULTAR);
     assert_eq!(c.atual().conexao, Conexao::ReceptorSemTeclado { detalhe: None });
 }
 
@@ -366,10 +369,10 @@ fn status_invalido_isolado_nao_conta_como_queda() {
     c.ciclos(1);
     r.ajustar(|e| e.status_invalidos = 3);
     let antes = c.vistos.borrow().len();
-    c.ciclos(10);
+    c.ciclos(ATE_CONSULTAR + 9);
     assert_eq!(c.vistos.borrow().len(), antes, "nada muda na tela");
     r.ajustar(|e| e.status_invalidos = usize::MAX);
-    c.ciclos(10);
+    c.ciclos(ATE_CONSULTAR + 9);
     assert!(matches!(c.atual().conexao, Conexao::Erro { .. }));
 }
 

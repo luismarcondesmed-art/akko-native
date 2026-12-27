@@ -1,6 +1,6 @@
 [package]
 name = "akko-native"
-version = "0.7.0"
+version = "0.7.1"
 description = "Gerenciador nativo para teclados Akko 5087"
 edition = "2024"
 
