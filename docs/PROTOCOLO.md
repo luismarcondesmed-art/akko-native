@@ -425,7 +425,7 @@ RGB por índice da matriz: 128 × 3 = 384 bytes; o site envia 378.
 - Gravar: `0C, padrão, FF, página 0–6, 56 (42 na última), última?, 0, ck` + 56 bytes.
 - Exibir: luz no modo 13 com o mesmo padrão. **Nunca use padrão > 4** (estouro de memória em [G]).
 - Conferido no aparelho em 2026-12-27, pelo receptor: as 7 páginas saem em 1,3 s, sem espera além da do rádio, e a releitura já traz as cores novas. Ler um padrão leva de 2,5 a 5,6 s. Pelo cabo, só no simulador.
-- Neste teclado os cinco padrões vêm todos em zero: tudo apagado.
+- Neste teclado, antes de o app gravar, os padrões 1, 2 e 3 tinham 8, 14 e 33 teclas em vermelho; o 4 e o 5, nenhuma acesa [R, 2026-12-27].
 - Animação: `12` → esperar 300 ms + 500 ms; por quadro e página 0–6: `12, quadro, página, 1, total, atraso lo, atraso hi, ck` + 56 bytes, 5 ms entre envios. Limite de quadros não encontrado.
 
 ## 10. Música e tela

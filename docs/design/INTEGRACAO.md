@@ -98,7 +98,7 @@ Exceção: ações que apagam muito (F25, importar por cima) ou que não têm vo
 - Pintar não grava: gravar custa segundos pelo rádio. "Gravar cores" envia tudo de uma vez. O rascunho é por padrão e sobrevive à troca de padrão, de efeito e de módulo.
 - Um arrasto é um passo do Ctrl+Z. Sem rascunho, Ctrl+Z desfaz a última gravação, das cores ou da luz.
 - Antes de gravar, o app relê o padrão. Se ele mudou, nada é gravado e o rascunho fica.
-- Um padrão todo apagado se explica na mesa: é assim que o teclado vem.
+- Um padrão todo apagado se explica na mesa.
 
 ## Atalhos da tecla Fn (F28)
 
