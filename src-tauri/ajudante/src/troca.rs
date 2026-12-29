@@ -109,9 +109,10 @@ pub fn atualizar(baixada: &Path, processo: u32) -> Result<(), String> {
     crate::servico::parar();
     let r = trocar(baixada, &app, CHAVE);
     if let Err(e) = crate::servico::instalar() {
-        eprintln!("o serviço não voltou: {e}");
+        crate::servico::anotar(&format!("o serviço não voltou depois da atualização (erro {e})"));
     }
-    let nova = r?;
+    let nova = r.inspect_err(|e| crate::servico::anotar(&format!("atualização desfeita: {e}")))?;
+    crate::servico::anotar(&format!("app atualizado para {}", nova.versao));
     registrar_versao(&nova.versao.to_string());
     Ok(())
 }

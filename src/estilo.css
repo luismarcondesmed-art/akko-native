@@ -209,14 +209,14 @@ button:disabled, input:disabled { cursor: default; }
 .alvos button { padding: 0 0 3px; border-bottom: 3px solid transparent; font-size: 16px; line-height: 1.4; font-weight: 600; color: var(--tinta-2); }
 .alvos [aria-checked="true"] { color: var(--tinta); border-color: currentColor; }
 .efeitos { display: grid; grid-auto-flow: column; justify-content: start; gap: 1px clamp(2px, 1vw, 20px); margin-left: -10px; }
-.efeitos button { padding: clamp(4px, 0.7vh, 8px) 10px; border-radius: 5px; line-height: 1.45; text-align: left; white-space: nowrap; }
+.efeitos button { padding: clamp(4px, 0.55vh, 8px) 10px; border-radius: 5px; line-height: 1.45; text-align: left; white-space: nowrap; }
 .efeitos button:hover:not(:disabled, [aria-checked="true"]) { background: var(--sobre); }
 .efeitos button[aria-checked="true"], .opcoes button[aria-checked="true"] {
   background: var(--marcado); color: var(--marcado-tinta);
   /* Peso sem mudar a largura da coluna. */
   text-shadow: 0.4px 0 currentColor;
 }
-.ajustes { display: grid; gap: clamp(6px, 1.2vh, 14px); align-content: start; }
+.ajustes { display: grid; gap: clamp(4px, 0.75vh, 14px); align-content: start; }
 .linha { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 32px; }
 .larga, .cores { grid-column: 2 / -1; }
 .valor { display: flex; align-items: center; justify-content: end; gap: 8px; min-width: 44px; font-variant-numeric: tabular-nums; }
@@ -410,7 +410,7 @@ summary { cursor: pointer; }
 .pintura .escolha { cursor: inherit; }
 .pintura .escolha:focus-visible .foco { stroke: #fff; }
 .amostras .apagador { background: linear-gradient(to top right, var(--mesa) calc(50% - 1px), var(--tinta) calc(50% - 1px) calc(50% + 1px), var(--mesa) calc(50% + 1px)); }
-.gravar-cores { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 34px; }
+.gravar-cores { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 34px; }
 
 /* Atalhos da tecla Fn */
 .atalhos { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 8px 28px; }
@@ -419,3 +419,4 @@ summary { cursor: pointer; }
 .atalhos dl div { display: contents; }
 .atalhos dt { font-weight: 600; white-space: nowrap; color: var(--tinta); }
 .atalhos dd { margin: 0; white-space: nowrap; color: var(--tinta-2); }
+.todas { display: flex; gap: 14px; grid-column: 2 / -1; white-space: nowrap; }

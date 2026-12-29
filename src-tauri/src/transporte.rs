@@ -366,6 +366,8 @@ pub struct Receptor {
     relogio: Rc<dyn Relogio>,
     interromper: Interromper,
     selecionado: bool,
+    /// A última troca acabou bem, e nada foi pedido desde então.
+    livre: bool,
     /// O teclado disse que é o modelo certo e, desde então, não sumiu do rádio.
     identificado: bool,
     /// Um pedido ficou sem resposta, e ela ainda pode aparecer como a de outro.
@@ -385,6 +387,7 @@ impl Receptor {
             relogio,
             interromper,
             selecionado: false,
+            livre: false,
             identificado: false,
             em_duvida: false,
             ultimo_eco: None,
@@ -420,7 +423,10 @@ impl Receptor {
     /// "ainda não".
     fn aguardar(&mut self, pronto: impl Fn(&StatusReceptor) -> bool) -> Result<Option<StatusReceptor>, Erro> {
         for _ in 0..CONSULTAS_DE_STATUS {
-            self.relogio.esperar(PAUSA_RADIO);
+            // Logo depois de uma resposta o rádio já está livre: esperar só atrasaria a leitura.
+            if !std::mem::take(&mut self.livre) {
+                self.relogio.esperar(PAUSA_RADIO);
+            }
             match self.status() {
                 Ok(s) if pronto(&s) => return Ok(Some(s)),
                 Ok(_) | Err(Erro::StatusInvalido) => {}
@@ -444,6 +450,7 @@ impl Receptor {
             // não seja entregue como resposta deste.
             self.buscar_resposta()?;
         }
+        self.livre = false;
         self.selecionar()?;
         self.relogio.esperar(PAUSA * 2);
         enviar(&*self.canal, &self.interromper, q)?;
@@ -452,6 +459,7 @@ impl Receptor {
         self.aguardar(|s| s.resposta_pendente)?.ok_or(Erro::SemResposta)?;
         let r = self.buscar_resposta()?;
         self.em_duvida = havia_duvida;
+        self.livre = true;
         Ok(r)
     }
 
@@ -516,6 +524,7 @@ impl Receptor {
     }
 
     fn gravar_paginas(&mut self, paginas: &[Quadro]) -> Result<(), EnvioParado> {
+        self.livre = false;
         for (n, q) in paginas.iter().enumerate() {
             // Com uma página já enviada, nenhuma falha quer dizer que nada mudou.
             let parou = |e| if n == 0 { EnvioParado::de(e) } else { EnvioParado::NaoSeSabe(e) };

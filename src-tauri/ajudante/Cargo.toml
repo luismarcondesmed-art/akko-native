@@ -1,6 +1,6 @@
 [package]
 name = "akko-ajudante"
-version = "0.1.0"
+version = "0.2.0"
 description = "Destrava o receptor Akko e troca os arquivos do app nas atualizações"
 edition = "2024"
 

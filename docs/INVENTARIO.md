@@ -47,7 +47,7 @@ O status compara com o app. Atualizado em 2026-12-24, na versão 0.3.0. Priorida
 
 | ID | Função | Prior. | Comandos | No site | No IOT Manager | Depende de | Status |
 |---|---|---|---|---|---|---|---|
-| F19 | Cor por tecla (5 padrões): pincel, borracha, cor aleatória, desfazer | 4 | `8C` / `0C` | sim [S] | — | local | feito na 0.7.0; no aparelho, só pelo receptor. Sem cor aleatória |
+| F19 | Cor por tecla (5 padrões): pincel, borracha, cor aleatória, desfazer | 4 | `8C` / `0C` | sim [S] | — | local | feito na 0.7.0; no aparelho, só pelo receptor. Cor aleatória na 0.9.0 |
 | F20 | Animação por quadros e importação de GIF | 5 | `12` | sim [S] | — | local | falta |
 | F21 | Luz no ritmo da música | 5 | `07` modo 22 + `0D` | sim [S] | sim (`rhythm_service`) | IOT | falta |
 | F22 | Luz acompanha a tela | 5 | `07` modo 21 + `0E` | sim [S] | sim (`screen_capture_service`) | IOT | falta |

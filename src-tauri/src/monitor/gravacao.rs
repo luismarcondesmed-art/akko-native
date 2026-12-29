@@ -239,6 +239,18 @@ pub enum ErroGravacao {
 }
 
 impl ErroGravacao {
+    /// Sem nenhum valor do teclado nem o que a pessoa escreveu.
+    pub fn para_o_historico(&self) -> String {
+        match self {
+            Self::Recusado { motivo } => motivo.clone(),
+            Self::SemResposta { mensagem } | Self::OriginalNaoSalvo { mensagem } => mensagem.clone(),
+            Self::Incerto { cabo_saiu, causa, mensagem } => format!("não se sabe se gravou (cabo saiu: {cabo_saiu}, causa: {causa:?}): {mensagem}"),
+            Self::NaoConferiu { .. } => "o teclado ficou com outro valor".into(),
+            Self::MacroEmUso { .. } => "a macro está em uso".into(),
+            outro => format!("{outro:?}"),
+        }
+    }
+
     /// Saiu do app, e não se sabe o que ficou no teclado.
     pub(super) fn incerto(&self) -> bool {
         matches!(self, Self::Incerto { .. } | Self::TecladoDormiu { enviado: true })

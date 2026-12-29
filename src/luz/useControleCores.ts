@@ -14,6 +14,17 @@ interface Rascunho {
   /** Como estava antes de cada passo. */
   passos: Pintura[];
 }
+/** Só cores vivas: as claras demais viram branco nas teclas. */
+const aoAcaso = () => corDoMatiz(Math.floor(Math.random() * 360));
+
+/** Matiz de 0 a 359, com saturação e brilho no máximo. */
+export function corDoMatiz(matiz: number): string {
+  const canal = (n: number) => {
+    const k = (n + matiz / 60) % 6;
+    return Math.round(255 * (1 - Math.max(0, Math.min(k, 4 - k, 1))));
+  };
+  return `#${[5, 3, 1].map((n) => canal(n).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+}
 const LIMPO: Rascunho = { pintura: {}, passos: [] };
 
 /** Cor de cada tecla (F19): lê o padrão aceso, pinta em um rascunho por padrão e grava tudo de uma vez. */
@@ -64,11 +75,12 @@ export function useControleCores(
     if (padrao !== null) setRascunhos((t) => ({ ...t, [padrao]: f(t[padrao] ?? LIMPO) }));
   }, [padrao]);
   /** Um gesto, mesmo que passe por várias teclas, é um passo só. */
-  const pintar = useCallback((indices: number[], novoPasso: boolean) => {
+  const pintar = useCallback((indices: number[], novoPasso: boolean, corDe: () => string = () => cor) => {
     if (!pode) return;
     if (novoPasso) setNota(null);
+    const cores = indices.map((i) => [i, corDe()]);
     mudar((r) => ({
-      pintura: { ...r.pintura, ...Object.fromEntries(indices.map((i) => [i, cor])) },
+      pintura: { ...r.pintura, ...Object.fromEntries(cores) },
       passos: novoPasso ? [...r.passos, r.pintura] : r.passos,
     }));
   }, [pode, cor, mudar, setNota]);
@@ -98,6 +110,7 @@ export function useControleCores(
     lerDeNovo: () => setFalhou(null),
     pintar,
     pintarTudo: () => pintar(matriz.teclas.map((t) => t.indice), true),
+    sortear: () => pintar(matriz.teclas.map((t) => t.indice), true, aoAcaso),
     gravar: () => {
       if (!pode || !quantas) return;
       void executar(() => fonte.gravarCores(padrao!, mudancas), `Cores do padrão ${padrao} gravadas e conferidas.`, true);

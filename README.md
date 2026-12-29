@@ -26,6 +26,8 @@ Baixe o instalador na [página de versões](https://github.com/luismarcondesmed-
 
 A partir da 0.8.0, o app fica em `C:\Program Files\Akko Native`, e a instalação pede permissão de administrador. Nessa pasta ficam o programa, a pasta `interface`, a lista `arquivos.json` e o `akko-ajudante.exe`: um serviço do Windows que reinicia a conexão do receptor quando ela trava. Desinstalar o app remove o serviço.
 
+Se algo falhar, **Sobre › Copiar registros** copia as versões e o fim dos históricos do app e do serviço. Eles ficam no computador, e nada do que você digita entra neles.
+
 O app avisa quando há versão nova e se atualiza quando você pede. Ele compara a lista de arquivos e baixa só os que mudaram; o Windows pede permissão para trocá-los. Ao abrir, ele consulta o GitHub; é a única conexão que ele faz.
 
 ## Limites

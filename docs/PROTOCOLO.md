@@ -159,7 +159,9 @@ O site manda o mesmo `F7`, com as mesmas pausas de 10 ms. **Com o mesmo receptor
 
 Reiniciar a porta exige administrador. Quem faz é o serviço `AkkoNativeAjudante` (`src-tauri/ajudante`), instalado com o app: ao iniciar, ao acordar o computador e a cada 60 s, lê o feature report da interface 2; com três erros 31 seguidos, reinicia a porta. Só em porta direta e sem cabo; no máximo uma vez por minuto, e para depois de três sem melhora. O app também o avisa quando dois envios são recusados, até três vezes por hora.
 
-Por isso o app consulta pouco: com o painel lido, um `F7` a cada 30 s (era a cada 2 s); com o teclado dormindo há mais de 1 min, a cada 15 s. Ao acordar o computador, espera 5 s. Travado em porta direta **sem sair do USB**, tenta de novo após 5 e 30 min; se saiu do USB, não tenta sozinho. As quedas ficam em `historico-conexao.txt`, na pasta de dados do app.
+Por isso o app consulta pouco: com o painel lido, um `F7` a cada 30 s (era a cada 2 s); com o teclado dormindo há mais de 1 min, a cada 15 s. Ao acordar o computador, espera 5 s. Travado em porta direta **sem sair do USB**, tenta de novo após 5 e 30 min; se saiu do USB, não tenta sozinho. As quedas e as falhas ficam em `historico-conexao.txt`, na pasta de dados do app; o que o serviço viu e fez, em `historico-ajudante.txt`, na pasta do programa. Nenhum dos dois guarda teclas nem valores.
+
+**Uma espera a menos** [R, 2026-12-29]: se a última troca acabou bem e nada foi pedido desde então, o app olha o `F7` sem esperar os 100 ms do passo 2. A leitura do painel (8 comandos) caiu de 2,51–2,65 s para 1,81–1,95 s em 12 leituras, sem falha e com os mesmos valores. A espera do passo 7 continua.
 
 **Diferença em relação ao site**: antes de enviar um pedido, se `[0] == 1` o app busca (`FC`) e descarta a resposta atrasada, para não confundi-la com a do novo pedido [I].
 

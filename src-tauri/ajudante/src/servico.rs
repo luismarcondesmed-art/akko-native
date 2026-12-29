@@ -9,6 +9,10 @@ use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, 
 use windows_sys::Win32::System::Services::*;
 
 const NOME: &str = "AkkoNativeAjudante";
+pub const HISTORICO: &str = "historico-ajudante.txt";
+/// Se o serviço cair, o Windows o abre de novo depois disto.
+const REABRIR_EM_MS: u32 = 10_000;
+const ESQUECER_QUEDAS_EM_S: u32 = 24 * 60 * 60;
 /// O app pede para conferir depois de uma recusa do receptor.
 const CONFERIR: u32 = 128;
 const A_CADA: Duration = Duration::from_secs(60);
@@ -66,12 +70,14 @@ unsafe extern "system" fn principal(_: u32, _: *mut windows_sys::core::PWSTR) {
     if let Ok(p) = crate::pasta_do_programa() {
         troca::limpar(&p);
     }
+    anotar(&format!("serviço iniciado, versão {}", env!("CARGO_PKG_VERSION")));
     let mut vigia = Vigia::default();
     vigia.conferir(false);
     loop {
         match rx.recv_timeout(A_CADA) {
             Ok(Aviso::Conferir) => vigia.conferir(true),
             Ok(Aviso::Acordou) => {
+                anotar("o computador acordou");
                 std::thread::sleep(AO_ACORDAR);
                 vigia.conferir(false);
             }
@@ -79,6 +85,7 @@ unsafe extern "system" fn principal(_: u32, _: *mut windows_sys::core::PWSTR) {
             Ok(Aviso::Parar) | Err(RecvTimeoutError::Disconnected) => break,
         }
     }
+    anotar("serviço parado");
     informar(SERVICE_STOPPED);
 }
 
@@ -100,17 +107,28 @@ unsafe extern "system" fn ao_avisar(controle: u32, evento: u32, _: *mut core::ff
 struct Vigia {
     ultimo: Option<Instant>,
     sem_melhora: u32,
+    /// O que foi visto na última conferência.
+    vista: Option<Vista>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Vista {
+    Ausente,
+    Bem,
+    Travado,
 }
 
 impl Vigia {
     /// `pedido`: o app viu recusas ao enviar, que a leitura pode não mostrar.
     fn conferir(&mut self, pedido: bool) {
         let Some(r) = receptor::procurar() else {
+            self.ver(Vista::Ausente);
             // Foi retirado: o próximo começa do zero.
             self.sem_melhora = 0;
             return;
         };
         let travado = r.travado();
+        self.ver(if travado { Vista::Travado } else { Vista::Bem });
         if !travado && !pedido {
             self.sem_melhora = 0;
             return;
@@ -126,6 +144,17 @@ impl Vigia {
         anotar(&format!("{causa}: {fim}"));
     }
 
+    /// Só as mudanças vão para o histórico.
+    fn ver(&mut self, v: Vista) {
+        if self.vista.replace(v) != Some(v) {
+            anotar(match v {
+                Vista::Ausente => "sem receptor para cuidar: fora do USB, num hub ou com o teclado no cabo",
+                Vista::Bem => "o receptor está respondendo",
+                Vista::Travado => "o receptor travou",
+            });
+        }
+    }
+
     fn pode_reiniciar(&mut self, agora: Instant) -> bool {
         if self.sem_melhora >= REINICIOS_SEM_MELHORA || self.ultimo.is_some_and(|u| agora - u < ENTRE_REINICIOS) {
             return false;
@@ -137,13 +166,13 @@ impl Vigia {
 }
 
 /// Na pasta do programa, onde só administradores escrevem.
-fn anotar(texto: &str) {
+pub fn anotar(texto: &str) {
     use windows_sys::Win32::System::SystemInformation::GetLocalTime;
     let mut t = Default::default();
     // SAFETY: `t` é válido para escrita durante a chamada.
     unsafe { GetLocalTime(&mut t) };
     let Ok(pasta) = crate::pasta_do_programa() else { return };
-    let caminho = pasta.join("historico-ajudante.txt");
+    let caminho = pasta.join(HISTORICO);
     let grande = std::fs::metadata(&caminho).is_ok_and(|m| m.len() > 100_000);
     let mut como = std::fs::OpenOptions::new();
     como.create(true).write(true);
@@ -212,8 +241,16 @@ pub fn instalar() -> Result<(), u32> {
     };
     let mut texto = utf16("Reinicia a conexão do receptor sem fio Akko quando ele para de responder ao computador. Sem ele, o LED do Caps Lock e o app podem parar até o receptor ser religado.");
     let descricao = SERVICE_DESCRIPTIONW { lpDescription: texto.as_mut_ptr() };
-    // SAFETY: `s` está aberta, e a descrição vale durante a chamada.
+    let mut acoes = [SC_ACTION { Type: SC_ACTION_RESTART, Delay: REABRIR_EM_MS }; 3];
+    let quedas = SERVICE_FAILURE_ACTIONSW {
+        dwResetPeriod: ESQUECER_QUEDAS_EM_S,
+        cActions: acoes.len() as u32,
+        lpsaActions: acoes.as_mut_ptr(),
+        ..Default::default()
+    };
+    // SAFETY: `s` está aberta, e a descrição e as ações valem durante a chamada.
     unsafe {
+        ChangeServiceConfig2W(s.0, SERVICE_CONFIG_FAILURE_ACTIONS, (&raw const quedas).cast());
         ChangeServiceConfig2W(s.0, SERVICE_CONFIG_DESCRIPTION, (&raw const descricao).cast());
         if StartServiceW(s.0, 0, std::ptr::null()) == 0 {
             let e = GetLastError();
@@ -238,6 +275,14 @@ pub fn parar() -> bool {
         std::thread::sleep(Duration::from_millis(100));
     }
     false
+}
+
+/// Não precisa de administrador.
+pub fn rodando() -> bool {
+    let Ok(s) = abrir(SERVICE_QUERY_STATUS) else { return false };
+    let mut e = SERVICE_STATUS::default();
+    // SAFETY: `s` está aberta, e `e` é válido para escrita.
+    unsafe { QueryServiceStatus(s.0, &mut e) != 0 && e.dwCurrentState == SERVICE_RUNNING }
 }
 
 pub fn remover() -> Result<(), u32> {

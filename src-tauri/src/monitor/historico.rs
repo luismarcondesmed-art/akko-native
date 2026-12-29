@@ -4,10 +4,38 @@ use super::Conexao;
 use crate::relogio::data_e_hora_local;
 use std::io::Write;
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 pub const ARQUIVO: &str = "historico-conexao.txt";
 const TAMANHO_MAX: usize = 200_000;
 
+/// Para o que acontece fora do monitor. Nos testes, nenhum.
+static GERAL: OnceLock<Historico> = OnceLock::new();
+
+pub fn usar(h: &Historico) {
+    let _ = GERAL.set(h.clone());
+}
+
+/// O app instalado não tem console: sem isto, uma falha some.
+pub fn falha(texto: &str) {
+    eprintln!("{texto}");
+    if let Some(h) = GERAL.get() {
+        h.anotar(texto);
+    }
+}
+
+/// Só o lugar do código: a mensagem poderia citar um valor da pessoa.
+pub fn anotar_travamentos() {
+    let antes = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |p| {
+        if let (Some(h), Some(l)) = (GERAL.get(), p.location()) {
+            h.anotar(&format!("o app travou em {}:{}", l.file(), l.line()));
+        }
+        antes(p);
+    }));
+}
+
+#[derive(Clone)]
 pub struct Historico(PathBuf);
 
 impl Historico {
@@ -28,7 +56,8 @@ impl Historico {
             let _ = std::fs::create_dir_all(pasta);
         }
         if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&self.0) {
-            let _ = writeln!(f, "{}  {texto}", data_e_hora_local());
+            // De uma vez só: mais de uma thread anota.
+            let _ = f.write_all(format!("{}  {texto}\n", data_e_hora_local()).as_bytes());
         }
     }
 }

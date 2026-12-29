@@ -1,4 +1,5 @@
 mod atualizacao;
+mod diagnostico;
 pub mod barramento;
 pub mod canal;
 pub mod copia;
@@ -15,6 +16,7 @@ pub mod transporte;
 use copia::arquivo::{Lista, PastaDeCopias};
 use copia::{Comparacao, Conteudo, Copia, ErroCopia, Resumo};
 use monitor::copia::Finalidade;
+use monitor::historico::falha;
 use monitor::gravacao::{Alvo, AlvoComVolta, ErroGravacao, Operacao, Resultado};
 use monitor::teclas::{AcaoDeTecla, PedidoDeTecla, RespostaDasTeclas};
 use monitor::cores::{AcaoDeCores, PedidoDeCores};
@@ -27,6 +29,7 @@ use protocolo::tecla::{self, Matriz};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
+use tauri_plugin_window_state::StateFlags;
 use tauri::window::{Effect, EffectsBuilder};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewWindowBuilder};
 
@@ -52,14 +55,16 @@ fn reler_teclado(controle: State<'_, Controle>) -> Result<(), String> {
 
 /// Espera a resposta da thread do HID sem ocupar a janela.
 async fn pedir(controle: State<'_, Controle>, alvo: impl Into<Alvo>, operacao: Operacao) -> Resultado {
+    let alvo = alvo.into();
     let (tx, mut rx) = tauri::async_runtime::channel(1);
     controle.gravar(alvo, operacao, Box::new(move |r| {
         // Só falha se a janela que pediu já não existe.
         let _ = tx.try_send(r);
     }));
-    rx.recv().await.unwrap_or_else(|| {
+    let r = rx.recv().await.unwrap_or_else(|| {
         Err(ErroGravacao::SemResposta { mensagem: "A comunicação com o teclado parou. Feche e abra o app.".into() })
-    })
+    });
+    r.inspect_err(|e| falha(&format!("gravação de {alvo:?} sem sucesso: {}", e.para_o_historico())))
 }
 
 #[tauri::command]
@@ -300,7 +305,7 @@ fn trazer_a_frente(app: &AppHandle) {
     let Some(janela) = app.get_webview_window(JANELA) else { return };
     for r in [janela.unminimize(), janela.show(), janela.set_focus()] {
         if let Err(e) = r {
-            eprintln!("falha ao trazer a janela à frente: {e}");
+            falha(&format!("falha ao trazer a janela à frente: {e}"));
         }
     }
 }
@@ -345,7 +350,7 @@ fn criar_janela(app: &AppHandle) -> tauri::Result<()> {
         match janela.build() {
             Ok(_) => return Ok(()),
             Err(e) if tentativa == TENTATIVAS_DE_JANELA => return Err(e),
-            Err(e) => eprintln!("janela, tentativa {tentativa}: {e}"),
+            Err(e) => falha(&format!("janela, tentativa {tentativa}: {e}")),
         }
         tentativa += 1;
         std::thread::sleep(ENTRE_TENTATIVAS_DE_JANELA);
@@ -355,7 +360,7 @@ fn criar_janela(app: &AppHandle) -> tauri::Result<()> {
 /// Em release não há console: sem isto o app sumiria sem explicação.
 fn avisar_que_nao_abriu(erro: &dyn std::fmt::Display) {
     let texto = format!("Não foi possível abrir o Akko Native.\n\n{erro}\n\nReinicie o computador e tente de novo.");
-    eprintln!("{texto}");
+    falha(&texto.replace('\n', " "));
     #[cfg(windows)]
     {
         use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
@@ -368,6 +373,7 @@ fn avisar_que_nao_abriu(erro: &dyn std::fmt::Display) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    monitor::historico::anotar_travamentos();
     let mut contexto = tauri::generate_context!();
     instalado::usar_a_pasta(&mut contexto);
     let app = tauri::Builder::default()
@@ -375,6 +381,12 @@ pub fn run() {
         // mesmo tempo.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| trazer_a_frente(app)))
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // Abre onde e do tamanho que estava. Fora dos monitores de agora, abre no centro.
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
+                .build(),
+        )
         .manage(atualizacao::Atualizacao::default())
         .setup(|app| {
             let atual = Arc::new(Mutex::new(Estado::default()));
@@ -387,7 +399,7 @@ pub fn run() {
                 #[cfg(debug_assertions)]
                 eprintln!("estado: {}", estado.para_o_log());
                 if let Err(e) = janela.emit(EVENTO_ESTADO, estado) {
-                    eprintln!("falha ao avisar a janela: {e}");
+                    falha(&format!("falha ao avisar a janela: {e}"));
                 }
             })?;
             app.manage(controle);
@@ -431,6 +443,7 @@ pub fn run() {
             listar_copias,
             abrir_copia,
             comparar_copia,
+            diagnostico::diagnostico,
             atualizacao::procurar_atualizacao,
             atualizacao::baixar_atualizacao,
             atualizacao::instalar_atualizacao
@@ -441,7 +454,7 @@ pub fn run() {
             if let RunEvent::Exit = evento
                 && !app.state::<Controle>().encerrar()
             {
-                eprintln!("a leitura do teclado não terminou a tempo");
+                falha("a leitura do teclado não terminou a tempo");
             }
         }),
         Err(e) => avisar_que_nao_abriu(&e),

@@ -4,6 +4,7 @@
 
 use crate::instalado;
 use crate::monitor::Controle;
+use crate::monitor::historico::falha;
 use akko_ajudante::arquivos::{ASSINATURA, Arquivo, CHAVE, LISTA, Lista};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -105,7 +106,7 @@ pub async fn procurar_atualizacao(app: AppHandle, atual: State<'_, Atualizacao>)
     }
     let versao = nova.as_ref().map(|n| n.version.clone());
     let partes = match &versao {
-        Some(v) => comparar(v).await.inspect_err(|e| eprintln!("atualização pelo instalador inteiro: {e}")).ok(),
+        Some(v) => comparar(v).await.inspect_err(|e| falha(&format!("atualização pelo instalador inteiro: {e}"))).ok(),
         None => None,
     };
     *atual.guardada() = Guardada { nova, partes, baixada: None };
@@ -147,7 +148,7 @@ pub async fn baixar_atualizacao(app: AppHandle, atual: State<'_, Atualizacao>, p
     let partes = atual.guardada().partes.clone();
     if let Some(p) = partes {
         let pasta = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("atualizacao");
-        baixar_partes(&p, &pasta, &progresso).await?;
+        baixar_partes(&p, &pasta, &progresso).await.inspect_err(|e| falha(&format!("a atualização não foi baixada: {e}")))?;
         atual.guardada().baixada = Some(Baixada::Partes(pasta));
         return Ok(());
     }

@@ -37,7 +37,7 @@ mod ajustes;
 pub mod copia;
 pub mod cores;
 pub mod gravacao;
-mod historico;
+pub(crate) mod historico;
 pub mod macros;
 pub mod portas;
 pub mod teclas;
@@ -373,6 +373,8 @@ pub struct Monitor<B: Barramento, P: FnMut(&Estado)> {
     /// Nada é enviado ao receptor até aqui.
     silencio_ate: Duration,
     historico: Option<Historico>,
+    /// Para dizer no histórico quanto demorou.
+    identificando_desde: Option<Duration>,
     portas: PortasInstaveis,
     status_bons: u32,
     receptor_ausente_desde: Option<Duration>,
@@ -409,6 +411,7 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
             reinicios: vec![],
             silencio_ate: Duration::ZERO,
             historico: None,
+            identificando_desde: None,
             portas: guarda.portas,
             status_bons: 0,
             receptor_ausente_desde: None,
@@ -664,6 +667,23 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
         for r in &mut self.receptores {
             r.consultas_sem_painel = 0;
             r.verificar_em = Duration::ZERO;
+        }
+    }
+
+    fn anotar_conexao(&mut self, novo: &Estado) {
+        let texto = historico::descrever(&novo.conexao);
+        let agora = self.relogio.agora();
+        match (&novo.conexao, self.identificando_desde) {
+            (Conexao::Identificando, desde) => {
+                self.identificando_desde = desde.or(Some(agora));
+                return self.anotar(&texto);
+            }
+            (Conexao::Cabo | Conexao::Receptor, Some(d)) => self.anotar(&format!("{texto} em {:.1} s", (agora - d).as_secs_f32())),
+            _ => self.anotar(&texto),
+        }
+        self.identificando_desde = None;
+        for f in novo.configuracao.iter().flat_map(|c| &c.falhas) {
+            self.anotar(&format!("não foi lido: {}: {}", f.item, f.motivo));
         }
     }
 
@@ -945,7 +965,7 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
         if novo != self.estado || novo.revisao == 0 {
             novo.revisao += 1;
             if novo.conexao != self.estado.conexao {
-                self.anotar(&historico::descrever(&novo.conexao));
+                self.anotar_conexao(&novo);
             }
             self.estado = novo;
             (self.publicar)(&self.estado);
@@ -1158,7 +1178,9 @@ fn iniciar_com<B: Barramento>(
             portas: PortasInstaveis::abrir(pasta.join(portas::ARQUIVO)),
         };
         let mut m = Monitor::novo(barramento(), Rc::new(RelogioReal::novo()), p, guarda, publicar);
-        m.historico = Some(Historico::abrir(pasta.join(historico::ARQUIVO)));
+        let h = Historico::abrir(pasta.join(historico::ARQUIVO));
+        historico::usar(&h);
+        m.historico = Some(h);
         m.anotar(&format!("app aberto, versão {}", crate::instalado::versao()));
         laco(m, rx);
     })?;

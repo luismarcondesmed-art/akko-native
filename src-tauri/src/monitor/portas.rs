@@ -55,7 +55,7 @@ impl PortasInstaveis {
     fn salvar(&self) {
         let texto = serde_json::to_string_pretty(&self.marcadas).expect("só textos");
         if let Err(e) = escrever(&self.caminho, &texto) {
-            eprintln!("falha ao guardar as portas instáveis: {e}");
+            super::historico::falha(&format!("falha ao guardar as portas instáveis: {e}"));
         }
     }
 }
