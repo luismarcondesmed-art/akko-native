@@ -19,7 +19,7 @@ export function Sobre({ atualizacao }: { atualizacao: Atualizacao }) {
           ) : <BotaoAtualizar atualizacao={atualizacao} />}
           <span role="status">{s.tipo === "procurando" ? "Procurando" : s.tipo === "emDia" ? "Você já tem a versão mais nova." : s.tipo === "falhou" ? s.texto : null}</span>
         </div>
-        <p>Ao abrir, o app pergunta ao GitHub se há versão nova. Só instala quando você pede.</p>
+        <p>Ao abrir, o app pergunta ao GitHub se há versão nova. Só instala quando você pede, e baixa só os arquivos que mudaram.</p>
         <p>
           Aplicativo não oficial para o teclado Akko 5087 V3. Não é feito, apoiado nem revisado pela Akko.
         </p>

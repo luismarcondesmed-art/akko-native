@@ -73,6 +73,13 @@ const ESPERA_DO_TRAVADO: [Duration; 2] = [Duration::from_secs(5 * 60), Duration:
 const FOLGA_DA_SUSPENSAO: Duration = Duration::from_secs(10);
 /// Ao acordar, o USB e o rádio ainda estão se refazendo.
 const SILENCIO_AO_ACORDAR: Duration = Duration::from_secs(5);
+/// Tempo para o serviço reiniciar a porta USB depois do pedido. Se o receptor sai nesse
+/// meio, foi o serviço, e não uma queda.
+const PRAZO_DO_REINICIO: Duration = Duration::from_secs(20);
+const SILENCIO_APOS_REINICIO: Duration = Duration::from_secs(2);
+/// Cada reinício corta a digitação por cerca de 1 s.
+const REINICIOS_POR_HORA: usize = 3;
+const UMA_HORA: Duration = Duration::from_secs(3600);
 /// Consultas de status boas em seguida para esquecer as quedas anteriores.
 const STATUS_BONS_PARA_ESQUECER: u32 = 10;
 /// Depois de cair, o receptor real volta em cerca de 1 s. Até este tempo a tela não diz
@@ -361,6 +368,8 @@ pub struct Monitor<B: Barramento, P: FnMut(&Estado)> {
     cabos: Vec<Conectado<Cabo>>,
     receptores: Vec<Conectado<Receptor>>,
     queda: Option<Queda>,
+    /// Quando se pediu ao serviço para reiniciar a porta, na última hora.
+    reinicios: Vec<Duration>,
     /// Nada é enviado ao receptor até aqui.
     silencio_ate: Duration,
     historico: Option<Historico>,
@@ -397,6 +406,7 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
             cabos: vec![],
             receptores: vec![],
             queda: None,
+            reinicios: vec![],
             silencio_ate: Duration::ZERO,
             historico: None,
             portas: guarda.portas,
@@ -444,6 +454,11 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
                 sincronizar(&mut self.cabos, com_fio);
                 // Sair sem erro numa troca nossa é a pessoa tirando o receptor: não é queda.
                 let agora = self.relogio.agora();
+                if self.reiniciado_pelo_servico(&sem_fio, agora) {
+                    self.anotar("o serviço reiniciou a conexão do receptor");
+                    self.queda = None;
+                    self.silencio_ate = agora + SILENCIO_APOS_REINICIO;
+                }
                 if self.tirado_da_porta_direta(&sem_fio, agora) {
                     self.queda = None;
                 }
@@ -658,6 +673,22 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
         }
     }
 
+    /// Direto no computador, reiniciar a porta destrava o receptor (docs/PROTOCOLO.md, 3.2).
+    fn pedir_reinicio(&mut self) {
+        let agora = self.relogio.agora();
+        self.reinicios.retain(|r| agora - *r < UMA_HORA);
+        if self.reinicios.len() < REINICIOS_POR_HORA && self.barramento.pedir_reinicio() {
+            self.anotar("pedido ao serviço para reiniciar a conexão do receptor");
+            self.reinicios.push(agora);
+        }
+    }
+
+    fn reiniciado_pelo_servico(&self, presentes: &[Dispositivo], agora: Duration) -> bool {
+        self.queda.is_some()
+            && self.reinicios.last().is_some_and(|r| agora - *r < PRAZO_DO_REINICIO)
+            && self.receptores.iter().any(|r| !presentes.contains(&r.dispositivo))
+    }
+
     /// Parado, o app não envia nada: passada a queda, se o receptor sai, foi a pessoa.
     fn tirado_da_porta_direta(&self, presentes: &[Dispositivo], agora: Duration) -> bool {
         self.queda.as_ref().is_some_and(|q| agora >= q.livre_em)
@@ -701,6 +732,9 @@ impl<B: Barramento, P: FnMut(&Estado)> Monitor<B, P> {
         self.anotar(&format!("o receptor recusou um envio ({}): {e}", porta.id));
         self.calar_receptor(i);
         self.registrar_queda(porta.clone());
+        if self.portas.parada(&porta.id) && porta.em_hub == Some(false) {
+            self.pedir_reinicio();
+        }
         self.receptores[i].situacao = if self.portas.parada(&porta.id) {
             Situacao::PortaInstavel { em_hub: porta.em_hub }
         } else {
@@ -1125,7 +1159,7 @@ fn iniciar_com<B: Barramento>(
         };
         let mut m = Monitor::novo(barramento(), Rc::new(RelogioReal::novo()), p, guarda, publicar);
         m.historico = Some(Historico::abrir(pasta.join(historico::ARQUIVO)));
-        m.anotar(concat!("app aberto, versão ", env!("CARGO_PKG_VERSION")));
+        m.anotar(&format!("app aberto, versão {}", crate::instalado::versao()));
         laco(m, rx);
     })?;
     Ok(Controle { pedidos, parar, thread })

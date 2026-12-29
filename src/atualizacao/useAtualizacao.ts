@@ -75,7 +75,7 @@ export function useAtualizacao(ocupado: boolean) {
     if (isTauri()) {
       invoke("instalar_atualizacao").catch(() => {
         baixada.current = false;
-        setSituacao({ tipo: "falhou", versao: situacao.versao, texto: "O instalador não abriu. Feche e abra o app antes de tentar de novo." });
+        setSituacao({ tipo: "falhou", versao: situacao.versao, texto: "A atualização não teve a permissão do Windows. Nada mudou no app." });
       });
     }
   }, [situacao, ocupado]);

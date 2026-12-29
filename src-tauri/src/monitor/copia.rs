@@ -98,7 +98,7 @@ impl<B: Barramento, P: FnMut(&super::Estado)> Monitor<B, P> {
             faltam: Item::todos().into_iter(),
             conteudo: Conteudo {
                 criada_em: agora_em_ms(),
-                app: env!("CARGO_PKG_VERSION").into(),
+                app: crate::instalado::versao().to_string(),
                 teclado: Aparelho { id: ID_SUPORTADO, modelo: NOME_DO_MODELO.into(), firmware },
                 itens: vec![],
             },

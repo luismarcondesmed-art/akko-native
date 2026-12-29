@@ -15,6 +15,7 @@ Aplicativo para Windows que configura o teclado **Akko 5087 V3** mecânico, sem 
 - Perfis 1 a 4, tempo até dormir e resposta das teclas (debounce)
 - Teste de teclas ao vivo: a tecla apertada acende no desenho
 - Bateria
+- Destrava o receptor sozinho quando ele para de responder ao computador, o que também apaga o LED do Caps Lock
 - Cópias de segurança da configuração do teclado (pelo cabo)
 
 Funciona pelo cabo USB e pelo receptor 2,4 GHz. Toda mudança é gravada uma vez e lida de volta: "Gravado e conferido" só aparece depois disso.
@@ -23,7 +24,9 @@ Funciona pelo cabo USB e pelo receptor 2,4 GHz. Toda mudança é gravada uma vez
 
 Baixe o instalador na [página de versões](https://github.com/luismarcondesmed-art/akko-native/releases/latest). O instalador não tem certificado digital pago, então o Windows pode mostrar um aviso.
 
-A partir da 0.6.0, o app avisa quando há versão nova e se atualiza quando você pede. Ao abrir, ele consulta o GitHub; é a única conexão que ele faz.
+A partir da 0.8.0, o app fica em `C:\Program Files\Akko Native`, e a instalação pede permissão de administrador. Nessa pasta ficam o programa, a pasta `interface`, a lista `arquivos.json` e o `akko-ajudante.exe`: um serviço do Windows que reinicia a conexão do receptor quando ela trava. Desinstalar o app remove o serviço.
+
+O app avisa quando há versão nova e se atualiza quando você pede. Ele compara a lista de arquivos e baixa só os que mudaram; o Windows pede permissão para trocá-los. Ao abrir, ele consulta o GitHub; é a única conexão que ele faz.
 
 ## Limites
 
@@ -42,9 +45,8 @@ npm run tauri dev
 ```
 
 - `npm run dev`: só a interface no navegador, com um teclado simulado e um seletor de cenários
-- `cargo test --manifest-path src-tauri/Cargo.toml`: testes
-- `npm run tauri build -- --config "{\"bundle\":{\"createUpdaterArtifacts\":false}}"`: instalador sem assinatura
-- `node scripts/lancar.mjs "O que mudou"`: instalador assinado e `latest.json`
+- `cargo test --workspace --manifest-path src-tauri/Cargo.toml`: testes
+- `node scripts/lancar.mjs "O que mudou"`: o app em pasta, o instalador e os arquivos da atualização, assinados com a chave do projeto
 
 Os programas em `src-tauri/examples` falam com o teclado de verdade, e vários gravam nele. Leia o começo do arquivo antes de rodar.
 

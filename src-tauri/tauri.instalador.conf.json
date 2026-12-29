@@ -1,0 +1,10 @@
+{
+  "bundle": {
+    "resources": {
+      "target/pacote/interface/": "interface/",
+      "target/pacote/akko-ajudante.exe": "akko-ajudante.exe",
+      "target/pacote/arquivos.json": "arquivos.json",
+      "target/pacote/arquivos.json.sig": "arquivos.json.sig"
+    }
+  }
+}

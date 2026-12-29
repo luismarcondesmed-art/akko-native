@@ -2,7 +2,7 @@ import type { Atualizacao, Situacao } from "./useAtualizacao";
 
 const EM_CURSO: Partial<Record<Situacao["tipo"], string>> = {
   pronta: "Esperando o teclado terminar",
-  instalando: "Instalando. O app vai fechar e abrir de novo",
+  instalando: "Aceite o pedido do Windows. O app fecha e abre de novo",
 };
 
 /** Só aparece quando há o que atualizar. */

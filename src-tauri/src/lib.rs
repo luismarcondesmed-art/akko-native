@@ -2,6 +2,7 @@ mod atualizacao;
 pub mod barramento;
 pub mod canal;
 pub mod copia;
+mod instalado;
 pub mod monitor;
 pub mod originais;
 pub mod permitidos;
@@ -26,10 +27,12 @@ use protocolo::tecla::{self, Matriz};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
+use tauri::window::{Effect, EffectsBuilder};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewWindowBuilder};
 
 const EVENTO_ESTADO: &str = "estado-teclado";
 const JANELA: &str = "main";
+const PRIMEIRO_WINDOWS_COM_MICA: u32 = 22000;
 const TENTATIVAS_DE_JANELA: u32 = 20;
 const ENTRE_TENTATIVAS_DE_JANELA: Duration = Duration::from_millis(250);
 
@@ -302,13 +305,44 @@ fn trazer_a_frente(app: &AppHandle) {
     }
 }
 
+/// O fundo que o Windows 11 tira do papel de parede. No 10, a janela segue opaca.
+#[cfg(windows)]
+fn tem_mica() -> bool {
+    use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
+    let utf16 = |t: &str| t.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let (chave, nome) = (utf16(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion"), utf16("CurrentBuildNumber"));
+    let mut b = [0u16; 16];
+    let mut n = size_of_val(&b) as u32;
+    // SAFETY: textos terminados em zero, e `b` tem os `n` bytes informados.
+    let r = unsafe {
+        RegGetValueW(HKEY_LOCAL_MACHINE, chave.as_ptr(), nome.as_ptr(), RRF_RT_REG_SZ, std::ptr::null_mut(), b.as_mut_ptr().cast(), &mut n)
+    };
+    let texto = String::from_utf16_lossy(&b);
+    r == 0 && texto.trim_end_matches('\0').parse::<u32>().is_ok_and(|v| v >= PRIMEIRO_WINDOWS_COM_MICA)
+}
+
+#[cfg(not(windows))]
+fn tem_mica() -> bool {
+    false
+}
+
 /// O WebView2 recusa a janela (0x8007139F) enquanto um processo dele, deixado
 /// por uma execução anterior com outras opções, ainda está terminando.
 fn criar_janela(app: &AppHandle) -> tauri::Result<()> {
     let config = app.config().app.windows.iter().find(|w| w.label == JANELA).expect("janela em tauri.conf.json");
     let mut tentativa = 1;
     loop {
-        match WebviewWindowBuilder::from_config(app, config)?.build() {
+        let mut janela = WebviewWindowBuilder::from_config(app, config)?;
+        if tem_mica() {
+            // A página lê isto e deixa o fundo dela transparente.
+            janela = janela
+                .transparent(true)
+                // Sem isto o Windows pinta de branco entre a página e o Mica.
+                .no_redirection_bitmap(true)
+                .effects(EffectsBuilder::new().effect(Effect::Mica).build())
+                .initialization_script("window.MICA = true");
+        }
+        match janela.build() {
             Ok(_) => return Ok(()),
             Err(e) if tentativa == TENTATIVAS_DE_JANELA => return Err(e),
             Err(e) => eprintln!("janela, tentativa {tentativa}: {e}"),
@@ -334,6 +368,8 @@ fn avisar_que_nao_abriu(erro: &dyn std::fmt::Display) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut contexto = tauri::generate_context!();
+    instalado::usar_a_pasta(&mut contexto);
     let app = tauri::Builder::default()
         // Precisa ser o primeiro plugin. Dois processos falariam com o teclado ao
         // mesmo tempo.
@@ -399,7 +435,7 @@ pub fn run() {
             atualizacao::baixar_atualizacao,
             atualizacao::instalar_atualizacao
         ])
-        .build(tauri::generate_context!());
+        .build(contexto);
     match app {
         Ok(app) => app.run(|app, evento| {
             if let RunEvent::Exit = evento

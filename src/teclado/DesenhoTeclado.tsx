@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, type ReactNode, type RefObject } from "react";
 import matriz from "../../docs/dados/matriz-3095.json";
+import { LuzDoCaps } from "./LuzDoCaps";
 import { LEGENDA } from "./legenda";
 import { animada, corDaBarra, corDaTecla, corPintada } from "./luz";
 import { resumoLuz } from "./textos";
@@ -169,6 +170,7 @@ export function DesenhoTeclado({ luz, lateral, cores = null, ligado, destaque = 
           ))}
         </g>
       )}
+      <g transform={`translate(${MARGEM} ${MARGEM})`}><LuzDoCaps /></g>
       {aoVivo && <g transform={`translate(${MARGEM} ${MARGEM})`}>{aoVivo}</g>}
     </svg>
   );

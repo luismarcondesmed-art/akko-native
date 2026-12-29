@@ -345,3 +345,54 @@ fn com_o_painel_lido_consulta_pouco() {
     c.ciclos(17);
     assert_eq!(c.atual().conexao, Conexao::Receptor);
 }
+
+/// O serviço reinicia a porta: o receptor some, volta destravado, e o app nem pisca.
+#[test]
+fn com_o_servico_o_travado_volta_em_segundos() {
+    // Do mais rápido ao mais lento: também antes de o app aceitar tentar de novo.
+    for demora in [1, 2, 5, 12] {
+        let mut c = cena();
+        c.barramento.reinicios.set(Some(0));
+        let r = ruim();
+        c.plugar("direta", &r);
+        while c.barramento.reinicios.get() == Some(0) {
+            c.ciclos(1);
+        }
+        c.ciclos(demora);
+        c.barramento.desplugar("direta");
+        c.ciclos(1);
+        boa(&r);
+        c.plugar("direta", &r);
+        c.ciclos(5);
+        assert_eq!(c.atual().conexao, Conexao::Receptor, "{demora} s");
+        assert_eq!(c.barramento.reinicios.get(), Some(1));
+        c.ciclos(600);
+        assert_eq!(c.atual().conexao, Conexao::Receptor);
+    }
+}
+
+/// Cada reinício corta a digitação: se não resolve, o app para de pedir.
+#[test]
+fn reiniciar_sem_resolver_tem_limite_e_no_hub_nem_pede() {
+    let mut c = cena();
+    c.barramento.reinicios.set(Some(0));
+    let r = ruim();
+    c.plugar("direta", &r);
+    let mut vistos = 0;
+    for _ in 0..3000 {
+        c.ciclos(1);
+        if c.barramento.reinicios.get().unwrap() > vistos {
+            vistos = c.barramento.reinicios.get().unwrap();
+            c.barramento.desplugar("direta");
+            c.ciclos(1);
+            c.plugar("direta", &r);
+        }
+    }
+    assert_eq!(vistos, REINICIOS_POR_HORA);
+
+    let mut c = cena();
+    c.barramento.reinicios.set(Some(0));
+    c.plugar("hub", &ruim());
+    c.ciclos(600);
+    assert_eq!(c.barramento.reinicios.get(), Some(0));
+}

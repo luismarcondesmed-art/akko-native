@@ -559,6 +559,8 @@ impl Canal for Simulado {
 pub struct BarramentoSimulado {
     pub plugados: Rc<RefCell<Vec<(Dispositivo, Simulado)>>>,
     pub falha_ao_abrir: Rc<Cell<bool>>,
+    /// Pedidos feitos ao serviço. `None`: não há serviço.
+    pub reinicios: Rc<Cell<Option<usize>>>,
 }
 
 impl BarramentoSimulado {
@@ -601,6 +603,10 @@ impl Barramento for BarramentoSimulado {
     /// Cada caminho é uma porta. Os que têm "hub" no nome estão em um.
     fn porta(&self, d: &Dispositivo) -> Option<Porta> {
         Some(Porta { id: format!("porta de {}", d.nome), em_hub: Some(d.nome.contains("hub")) })
+    }
+    fn pedir_reinicio(&self) -> bool {
+        self.reinicios.set(self.reinicios.get().map(|n| n + 1));
+        self.reinicios.get().is_some()
     }
     fn vigia_do_cabo(&self) -> Rc<dyn Fn() -> Vec<String>> {
         let p = self.plugados.clone();
